@@ -1,0 +1,13 @@
+# Never commit local SSH keys, workspaces, I/O folders, secrets, or backups
+keys/
+workspace/
+io/
+sandbox-io/
+*.env
+.env
+*.tar
+*.key
+*_ed25519
+!*.pub
+.DS_Store
+Thumbs.db

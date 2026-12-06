@@ -1,0 +1,6 @@
+# Bioinformatics / Conda / Pixi / R domains
+.prefix.dev
+.anaconda.org
+.bioconda.github.io
+.r-project.org
+.bioconductor.org

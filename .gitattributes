@@ -1,0 +1,7 @@
+*.sh text eol=lf
+Containerfile text eol=lf
+proxy/Containerfile text eol=lf
+proxy/squid.conf text eol=lf
+proxy-config/allowed-domains.txt text eol=lf
+proxy-config/profiles/*.txt text eol=lf
+*.ps1 text eol=crlf

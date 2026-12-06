@@ -1,0 +1,6 @@
+# CLI AI coding agents & Node/npm package domains
+.anthropic.com
+.claude.ai
+.openai.com
+.npmjs.org
+.yarnpkg.com

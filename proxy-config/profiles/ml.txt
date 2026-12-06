@@ -1,0 +1,5 @@
+# Machine learning weights & HuggingFace Hub domains
+.huggingface.co
+.hf.co
+.xethub.hf.co
+.cloudfront.net

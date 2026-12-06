@@ -1,0 +1,4 @@
+# Rust crates & toolchain domains
+.crates.io
+.static.crates.io
+.rust-lang.org

@@ -1,0 +1,53 @@
+# Allowed outbound HTTP/HTTPS domains for agent-box.
+# Syntax (Squid dstdomain):
+#   .example.com  -> matches example.com AND any subdomain (e.g. api.example.com)
+#   example.com   -> matches ONLY the exact domain example.com
+#
+# Modular profiles live under proxy-config/profiles/ (core, bio, ml, agents, rust).
+# Enable profiles dynamically without editing this file:
+#   WSL2:  PROXY_PROFILES=core,bio,ml,agents USE_PROXY=1 ./sandbox.sh start
+#          PROXY_PROFILES=core,bio,ml,agents ./sandbox.sh reload-proxy
+#   Win11: .\sandbox.ps1 start -UseProxy -ProxyProfiles core,bio,ml,agents
+#          .\sandbox.ps1 reload-proxy -ProxyProfiles core,bio,ml,agents
+#
+# After editing this file manually, reload Squid live:
+#   WSL2:  ./sandbox.sh reload-proxy
+#   Win11: .\sandbox.ps1 reload-proxy
+
+# Ubuntu apt repositories
+.ubuntu.com
+
+# GitHub
+.github.com
+.githubusercontent.com
+
+# Python / PyPI
+.pypi.org
+.pythonhosted.org
+
+# Google / Antigravity remote server & APIs
+.googleapis.com
+.google.com
+.gstatic.com
+.gvt1.com
+
+# GPU / PyTorch / NVIDIA
+.pytorch.org
+.nvidia.com
+
+# --- Optional (uncomment as needed) ---
+# Note: Use HTTPS (not git@github.com: SSH port 22) for git clone behind the proxy.
+# .prefix.dev
+# .anaconda.org
+# .crates.io
+# .npmjs.org
+# .yarnpkg.com
+# .huggingface.co
+# .hf.co
+# .xethub.hf.co
+# .cloudfront.net
+# .docker.io
+# .cloudflare.com
+# .anthropic.com
+# .claude.ai
+# .openai.com

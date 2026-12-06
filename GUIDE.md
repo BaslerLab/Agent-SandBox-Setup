@@ -1,0 +1,210 @@
+# Complete Architecture, Operations & Advanced Reference (`GUIDE.md`)
+
+> **First time here?** Start with [START_HERE.md](START_HERE.md) (or run `powershell -ExecutionPolicy Bypass -File .\setup-win11.ps1` / open [docs/Agent_Sandbox_Guide_Win11.html](docs/Agent_Sandbox_Guide_Win11.html)).  
+> **GUIDE.md** is the single consolidated technical reference covering architecture, security modes (`Levels 1–3`), file transfers, parallel projects, `bwrap-sandbox.sh`, the optional Podman Desktop alternative (`sandbox.ps1`), and 2026 GPU alternatives.
+
+---
+
+## 1. Architecture: How Podman Layers, Volumes & Storage Work
+
+An isolated Podman sandbox cleanly separates three concerns:
+
+```text
+  (OS + global tools     ──► Containerfile / Image)      [disposable]
++ (persistent user data  ──► Podman Named Volumes)       [preserved across resets]
++ (ports, GPU, network   ──► podman run flags)           [changeable via mode/reset]
+```
+
+### Recipe → Template → Live Container
+1. **`Containerfile`:** Plain-text recipe (Ubuntu `26.04`, `openssh-server`, `sudo`, `build-essential`, `gfortran`, `rustc`/`cargo`, `cmake`, `ninja-build`, Python + pinned `uv`/`uvx` & `pixi`, `nodejs`/`npm`/`tsx`, media tools, non-root `agent` UID/GID `1000`, and an interactive `/etc/profile.d/99-sandbox-status.sh` banner showing active isolation boundaries on SSH login).
+2. **Image (`localhost/agent-sandbox:latest`):** Read-only OverlayFS template shared cleanly across any number of parallel project containers (`0` duplicated OS GBs).
+3. **Named Volume (`wsl2-podman-home` → `/home/agent`):** Stores all your code, virtualenvs, dotfiles, caches (`HF_HOME`, `UV_CACHE_DIR`, `PIXI_HOME`), and Desktop IDE remote servers cleanly outside the container's throwaway layer. Deleting files inside a named volume immediately frees disk space, and recreating containers to change GPU, ports, RAM, or security level keeps `/home/agent` untouched.
+
+### Files in This Folder
+
+| File | Role |
+| :--- | :--- |
+| `START_HERE.md` | 1-page Golden Path quickstart + visual 5-step roadmap diagram |
+| `setup-win11.ps1` | Guided interactive Win11 PowerShell installer (`-DryRun`, explains each boundary) |
+| `AGENT_SETUP_GUIDE.md` | Machine-readable runbook with safety red lines for AI-guided setup |
+| `GUIDE.md` | Consolidated architecture, modes, file transfer, `bwrap`, Path B & GPU alternatives reference |
+| `.gitignore` / `.containerignore` / `.gitattributes` | Never commit keys/data; never bake secrets into images; force LF line endings |
+| `Containerfile` / `entrypoint.sh` | Ubuntu 26.04 image + dual-mode SSH entrypoint (Level 1 `:22` & Level 2 `:2222`) |
+| `sandbox.sh` / `sandbox.ps1` | Lifecycle helpers (`start`, `stop`, `mode`, `check`, `audit`, `export`, `reload-proxy`) |
+| `bwrap-sandbox.sh` | 2-minute Bubblewrap CLI folder jail (Zero build, mirrors sciCORE HPC) |
+| `proxy/*` & `proxy-config/profiles/*.txt` | Optional Squid allowlist + `socat` SSH relay (`core`, `bio`, `ml`, `agents`, `rust`) |
+| `docs/` | Self-contained HTML handbook (9 zoomable SVGs + 4-pill wizard + inline onboarding), `.docx`, and 18-slide `.pptx` |
+
+---
+
+## 2. Security Levels 1–3, Modular Squid Proxy & Zero-Trust API Keys
+
+Use **`./sandbox.sh mode <preset>`** to switch cleanly between security postures while preserving `wsl2-podman-home`:
+
+| Preset / Level | Command | What It Enforces | Trade-Off |
+| :--- | :--- | :--- | :--- |
+| **Standard (Level 1)** | `./sandbox.sh mode standard` | Hyper-V WSL2 VM (`C:\` & interop off), rootless UID mapping, `mask=/proc/{kallsyms,modules}`, `--dns-search=.`, `--tz=local`, `ForwardAgent no`, `USE_GPU=auto` | Full convenience (`sudo apt` works inside box) |
+| **Hardened (Level 2)** | `./sandbox.sh mode hardened` | Non-root `sshd` (:2222, **no `sudo`**), `--cap-drop=ALL`, `no-new-privileges`, `--read-only` rootfs + `tmpfs`, masked SUID tools, `16g` RAM / `4` CPU / `1000` PID caps, `pasta:--no-map-gw`, immutable `/run/secrets/authorized_keys`, RAM-only `/run/sshd/ssh_host_ed25519_key` | `uv`/`pixi`/`npm`/`cargo` in `/home/agent` keep working; OS `apt` installs blocked until you return to `standard` |
+| **Squid Allowlist (`proxy`)** | `./sandbox.sh mode proxy` *(or `hardened-proxy`)* | Attaches sandbox to `--internal` network (`wsl2-podman-net`, no default gateway); Squid rejects unlisted domains *before DNS* and blocks LAN/CGNAT IPs | Allows `core,bio,ml,agents` by default (`PyPI`, `GitHub`, `PyTorch`, `pixi`, `HuggingFace`, `Anthropic/OpenAI/npm`); reload live with `PROXY_PROFILES=... ./sandbox.sh reload-proxy` |
+| **Air-Gapped (Level 3)** | `./sandbox.sh mode offline` | Level 2 kernel hardening + `--network none` (zero internet or LAN) | SSH disabled; attach via `podman exec -it -u agent WSL2-Podman-Box bash` |
+
+- **Custom `PROXY_PROFILES` persist across reboots:** Running `./sandbox.sh start` after a Windows reboot keeps the active allowlist inside `WSL2-Podman-Proxy` without needing to re-specify `PROXY_PROFILES`. Pass `PROXY_PROFILES=core,bio,ml,agents ./sandbox.sh reload-proxy` whenever you want to update domains live.
+- **Verify anytime:** Run `./sandbox.sh check` on the host and `./sandbox.sh audit` inside a running container (`CapEff: 0000000000000000`, `NoNewPrivs: 1`, `ro` rootfs in Level 2).
+- **Zero-Trust CLI API Keys (Desktop vs. CLI):** Desktop IDE Remote-SSH keeps API keys on Windows naturally. For **CLI agents inside containers** (`claude`, `opencode`, `codex`), avoid storing real billing keys inside the box: run a lightweight **LiteLLM proxy** on the WSL2 host (`chmod 600 ~/.llm.env`) and pass a dummy key (`sk-sandbox-fake-key`) into the sandbox.
+- **Nuances:** Squid filters domain/SNI (not URL paths, so `.github.com` permits HTTPS pushes); depending on host `aardvark-dns`, use `mode offline` when analyzing strict zero-exfiltration datasets. Pass `PERSIST_HOST_KEY=1` only if you intentionally want a persistent Level 2 host key stored under `~/.ssh/host_ed25519_key`.
+
+<details>
+<summary>Advanced: Raw manual podman run & proxy commands (under the hood)</summary>
+
+```bash
+# Manual Core launch (Path A):
+podman volume create wsl2-podman-home
+podman run -d --name WSL2-Podman-Box --hostname WSL2-Podman-Box \
+  --init --tz=local --dns-search=. \
+  --security-opt=mask=/proc/kallsyms --security-opt=mask=/proc/modules \
+  --pids-limit=1024 --shm-size=2g \
+  --device nvidia.com/gpu=all --security-opt=label=disable \
+  -p 127.0.0.1:2222:22 \
+  --secret wsl2_podman_box_pubkey,target=authorized_keys,mode=0444 \
+  -v wsl2-podman-home:/home/agent localhost/agent-sandbox:latest
+
+# Optional pinned base build & nvcc devel build:
+# podman build --build-arg BASE_IMAGE=docker.io/library/ubuntu:26.04@sha256:<digest> -t agent-sandbox:latest .
+# podman build --build-arg BASE_IMAGE=docker.io/nvidia/cuda:12.8.1-devel-ubuntu24.04 -t agent-sandbox:latest .
+```
+
+</details>
+
+---
+
+## 3. Moving Files Safely (Zero `C:\` Mounts)
+
+1. **Strictest (Zero Bind Mounts):** Drag-and-drop into **Antigravity / VS Code Remote-SSH Explorer** (automatic SFTP), **WinSCP / FileZilla** (`sftp://agent@127.0.0.1:2222`), or PowerShell `scp`.
+2. **Scoped `IO_DIR` Staging Dropbox (Fastest for Multi-GB Datasets):** Mounts only `~/sandbox-io/input` (`:ro,z,nosuid,nodev`) and `~/sandbox-io/output` (`:rw,z,nosuid,nodev`), browsable in Windows Explorer at `\\wsl.localhost\Ubuntu\home\<user>\sandbox-io` (or `net use Z: \\wsl.localhost\Ubuntu\home\<user>\sandbox-io /persistent:yes`).
+   ```bash
+   IO_DIR=~/sandbox-io ./sandbox.sh reset
+   # Export finished regular files safely (O_NOFOLLOW skips symlinks):
+   IO_DIR=~/sandbox-io ./sandbox.sh export ~/safe-results
+   ```
+   When the `acl` package (`setfacl`) is installed, `sandbox.sh` sets POSIX default ACLs (`setfacl -d`) so Windows Explorer can rename and delete files inside agent-created subfolders cleanly. **Always inspect scripts/macros/SVGs in `output/` before opening on Windows.**
+
+---
+
+## 4. Parallel Projects, Multiple Volumes & Backups
+
+- **Second completely isolated project (`proj-vision`, reusing 0 extra OS GBs):**
+  1. Generate `~/.ssh/proj_vision_ed25519` on Windows, register secret `proj_vision_pubkey`, and add `Host proj-vision` (`Port 2224`, `ForwardAgent no`, `UserKnownHostsFile ~/.ssh/known_hosts_proj_vision`) to `~/.ssh/config`.
+  2. Launch in Ubuntu WSL2:
+     ```bash
+     BOX_NAME=proj-vision HOME_VOL=vol-vision SSH_PORT=2224 SECRET_NAME=proj_vision_pubkey IO_DIR=~/sandbox-io-vision ./sandbox.sh start
+     ```
+- **Multiple named volumes (datasets / caches):** Attach extra volumes with `-v ml-datasets:/data:ro -v hf-cache:/home/agent/.cache/huggingface`.
+- **Back up or move a volume:**
+  ```bash
+  podman volume export wsl2-podman-home -o ~/wsl2-podman-home-backup.tar
+  podman volume create wsl2-podman-home
+  podman volume import wsl2-podman-home ~/wsl2-podman-home-backup.tar
+  # Restore rootless ownership after import:
+  ssh WSL2-Podman-Box "sudo chown -Rh agent:agent /home/agent"
+  ```
+
+<details>
+<summary>Advanced: Migrate an older container without a Named Volume + reclaim WSL2 disk space</summary>
+
+```bash
+# Migrate writable-layer /home/agent safely into wsl2-podman-home:
+podman stop WSL2-Podman-Box
+podman rename WSL2-Podman-Box WSL2-Podman-Box-backup
+podman cp WSL2-Podman-Box-backup:/home/agent/. - > ~/wsl2-home-backup.tar
+podman volume create wsl2-podman-home
+podman volume import wsl2-podman-home ~/wsl2-home-backup.tar
+./sandbox.sh start
+# Clear Windows known_hosts, run: ssh WSL2-Podman-Box "sudo chown -Rh agent:agent /home/agent"
+# Verify ~/workspace, then delete backup container: podman rm WSL2-Podman-Box-backup
+
+# Reclaim WSL2 virtual disk space on Windows PowerShell (Admin):
+wsl --shutdown
+wsl --manage Ubuntu --set-sparse true
+```
+
+</details>
+
+---
+
+## 5. 2-Minute WSL2 CLI Folder Jail (`bwrap-sandbox.sh`)
+
+When you only run **CLI agents** (`claude`, `opencode`, `codex`) inside Ubuntu WSL2 and don't want to build a container image yet, `bwrap-sandbox.sh` wraps Bubblewrap (`bwrap`) using the same namespace technique used on **sciCORE HPC**:
+
+```bash
+sudo apt-get update && sudo apt-get install -y bubblewrap
+cd ~/agent-sandbox && chmod +x bwrap-sandbox.sh
+./bwrap-sandbox.sh --check
+
+# Interactive jailed shell (hides ~/ & ~/.ssh; only project folder writable)
+./bwrap-sandbox.sh --allow-host-bin --input ~/datasets/exp1 --env ANTHROPIC_API_KEY \
+  ~/projects/rna-seq -- claude
+
+# Offline GPU script:
+./bwrap-sandbox.sh --offline --gpu ~/projects/folding -- python3 run_fold.py
+```
+- **Pros:** Starts in `<1s`, zero build, `--clearenv`, isolates `HOME=/home/sandbox` (`tmpfs`), teaches HPC cluster sandboxing (`docs.scicore.unibas.ch/HPC%20Cluster/usingagents/`).
+- **Cons:** **CLI-only** (no Desktop IDE Remote-SSH), **no `sudo`/`apt`**, shares host WSL2 packages/libraries, and no 2-second OS reset.
+
+---
+
+## 6. Secondary Alternative: Windows 11 Podman Desktop (`sandbox.ps1`)
+
+Prefer managing containers from Windows PowerShell & **Podman Desktop UI** (`Win11-Podman-Box`, localhost port **`2223`**, Named Volume `win11-podman-home`) instead of Ubuntu WSL2?
+
+1. **Verify rootless Podman VM & disable `C:\` automount inside the VM:**
+   ```powershell
+   podman machine inspect --format "{{.Rootful}}"   # Must print: false
+   podman machine init --now agent-vm               # Optional dedicated VM
+   podman system connection default agent-vm
+   podman machine ssh agent-vm
+   # Inside VM: append [automount]\nenabled = false and [interop]\nenabled = false\nappendWindowsPath = false to /etc/wsl.conf (preserving existing lines!), then:
+   podman machine stop agent-vm && podman machine start agent-vm
+   podman machine ssh agent-vm "ls -la /mnt"        # Must show no 'c'
+   ```
+2. **Optional GPU CDI inside Podman VM (Fedora-based):** Install `nvidia-container-toolkit` (`dnf install -y nvidia-container-toolkit`) and run `sudo mkdir -p /etc/cdi && sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml && sudo chmod 644 /etc/cdi/nvidia.yaml`.
+3. **Allow local script once & build:**
+   ```powershell
+   Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+   .\sandbox.ps1 check
+   .\sandbox.ps1 build
+   ```
+4. **Windows SSH key + secret (clean LF, omit `-N '""'`):**
+   ```powershell
+   ssh-keygen -t ed25519 -f "$HOME\.ssh\win11_podman_box_ed25519" -C "Win11-Podman-Box"
+   podman secret rm win11_podman_box_pubkey 2>$null
+   (Get-Content "$HOME\.ssh\win11_podman_box_ed25519.pub" -Raw).Replace("`r","") | podman secret create win11_podman_box_pubkey -
+   # Add Host Win11-Podman-Box (HostName 127.0.0.1, Port 2223, User agent, ForwardAgent no, UserKnownHostsFile ~/.ssh/known_hosts_win11_podman_box) to $HOME\.ssh\config
+   ```
+5. **Launch, switch modes, audit & export safely:**
+   ```powershell
+   .\sandbox.ps1 start
+   .\sandbox.ps1 audit
+   .\sandbox.ps1 mode hardened-proxy     # standard | hardened | proxy | hardened-proxy | offline
+   .\sandbox.ps1 export -ExportDest "$HOME\safe-results" -IoDir /home/user/sandbox-io
+   ```
+
+---
+
+## 7. 2026 GPU-Capable Alternatives on Windows 11 & Troubleshooting
+
+Because Linux CUDA on Windows 11 flows through WSL2 `/dev/dxg` (GPU-PV), almost all other microVM and user-space kernel sandboxes either fail on Windows 11 RTX GPUs, charge institutional license fees, or weaken tool isolation:
+
+| Option | Win11 RTX GPU? | Isolation vs. This Guide | License & Practical Caveats |
+| :--- | :--- | :--- | :--- |
+| **WSL2 (`C:\` off) + Rootless Podman (L1–L3)** | **Yes (Full CDI)** | Hyper-V VM + userns + L2 (`--cap-drop=ALL`, `--read-only`, non-root `sshd`, RAM host key) + L3 `--network none` | **Apache 2.0 Free.** Full Desktop Remote-SSH, L1 `sudo`, 2s reset. Shares 1 WSL2 kernel across containers. |
+| **NVIDIA OpenShell (CNCF)** | **Experimental on WSL2** | Strong control plane (Supervisor + Cedar policy + L7 proxy + opaque secret brokering) | **Apache 2.0 Free.** Known WSL2 K3s/GPU onboarding stalls; heavier control plane; not built for simple IDE Remote-SSH. |
+| **CLI Harnesses (`claude /sandbox`, `srt`, `bwrap`)** | **Yes** (inherits WSL2) | **Weaker:** default `/sandbox` wraps spawned bash commands (file tools/MCP/hooks run outside jail) | Free/tool-dependent. Great 2-min CLI-only start; **no `sudo`**, **no OS reset**, **no Desktop SSH**. |
+| **Dev Containers (Podman vs. Docker)** | **Yes** (via WSL2) | Equivalent **only** in Named-Volume clone mode (defaults mount `C:\`) | Podman: **Apache 2.0 Free**. Docker Desktop SSA requires **paid seats** for many non-student university staff & orgs ≥250 staff / ≥$10M revenue. |
+| **Docker `sbx` / gVisor `nvproxy` / Win Sandbox `.wsb` / Hyper-V DDA** | **No Linux CUDA on Win11** | Hardware microVM (`sbx`, `.wsb`) or Go Sentry kernel (`runsc`) | `sbx` VFIO GPU is bare-metal Linux only; `nvproxy` rejects `/dev/dxg`; `.wsb` lacks Linux CUDA; DDA detaches entire RTX card from Windows. |
+
+### Native Linux Hosts & Quick Troubleshooting
+- **Native Linux host:** Skip all WSL2 steps (`wsl.conf`, `wsl --shutdown`, key piping across VMs); run `./sandbox.sh` directly against your native NVIDIA Linux driver + CDI (note there is no outer Hyper-V VM on Native Linux, so containers share the Linux host kernel).
+- **Web UI preview (Jupyter / Streamlit / OpenCode Web):** `ssh -N -L 127.0.0.1:8080:127.0.0.1:8080 WSL2-Podman-Box`
+- **`REMOTE HOST IDENTIFICATION HAS CHANGED`:** Clear `Remove-Item "$HOME\.ssh\known_hosts_wsl2_podman_box" -ErrorAction SilentlyContinue` in PowerShell after recreating containers in Level 1 or switching modes.
+- **`UNPROTECTED PRIVATE KEY FILE`:** `icacls "$HOME\.ssh\wsl2_podman_box_ed25519" /inheritance:r /grant:r "$($env:USERNAME):(R)"`
+- **Container stops 8s after closing WSL2:** Keep one Ubuntu WSL2 terminal open or run `sudo loginctl enable-linger $USER` once in WSL2.

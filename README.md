@@ -76,7 +76,7 @@ flowchart LR
 | [`proxy/`](proxy/) & [`proxy-config/`](proxy-config/) | Optional Squid egress allowlist container and modular domain profiles |
 | [`docs/`](docs/) | Standalone visual guides: HTML, Word (`.docx`), and PowerPoint (`.pptx`) |
 
-> **Live Interactive Guide (GitHub Pages):** Once GitHub Pages is enabled (**Settings → Pages → branch `main`, folder `/docs`**), the interactive guide opens live at **https://baslerlab.github.io/Agent-SandBox-Setup/** (via [`docs/index.html`](docs/index.html) → [`docs/Agent_Sandbox_Guide_Win11.html`](docs/Agent_Sandbox_Guide_Win11.html)).
+> **Live Interactive Setup Wizard (GitHub Pages):** Once GitHub Pages is enabled (**Settings → Pages → branch `main`, folder `/docs`**), **https://baslerlab.github.io/Agent-SandBox-Setup/** opens an **Interactive Setup Wizard** ([`docs/index.html`](docs/index.html)) that asks a few quick questions, shows only your exact commands (with expandable troubleshooting details), and links straight into sections of the full Reference Guide ([`docs/Agent_Sandbox_Guide_Win11.html`](docs/Agent_Sandbox_Guide_Win11.html)).
 
 ---
 

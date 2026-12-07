@@ -420,6 +420,7 @@
 <nav class="sidebar">
   <div class="brand">Isolated AI Agent Sandbox</div>
   <div class="brand-sub">Windows 11 + Podman Guide for Scientists</div>
+  <a href="index.html" style="font-weight:700;color:#2563eb;margin-bottom:8px;">&larr; Interactive Setup Wizard</a>
   <div class="nav-group">Overview</div>
   <a href="#motivation">1. Motivation: Why Isolate AI Agents</a>
   <a href="#summary">2. Summary &amp; Why This Setup</a>
@@ -458,7 +459,8 @@
     <span class="pill">Full sudo Inside Box</span>
   </div>
   <div class="hero-cta-row">
-    <a class="hero-cta" href="#quick-onboarding">Jump to 5-Step Quick Onboarding &darr;</a>
+    <a class="hero-cta" href="index.html">&larr; Open Interactive Setup Wizard</a>
+    <a class="hero-cta secondary" href="#quick-onboarding">Jump to 5-Step Quick Onboarding &darr;</a>
     <a class="hero-cta secondary" href="#why-this-setup">Why This Setup vs. Easier Options &darr;</a>
   </div>
 </header>
@@ -42255,8 +42257,8 @@ z
 </section>
 
 <section id="files">
-  <h2>15. Embedded Settings Files &amp; 1-Click Bootstrap Script</h2>
-  <p>Every configuration file and helper script used in this guide is embedded directly inside this HTML document. Paste <code>bootstrap_wsl2.sh</code> once into Ubuntu WSL2 to create the entire folder tree automatically, or inspect/download individual files below.</p>
+  <h2>15. Embedded Settings Files &amp; 1-Click Offline Bootstrap Script</h2>
+  <p>Every configuration file and helper script used in this guide is embedded directly inside this HTML document. If you have GitHub access, <code>git clone https://github.com/BaslerLab/Agent-SandBox-Setup.git ~/agent-sandbox</code> fetches everything in one command; otherwise, paste the self-unpacking <code>bootstrap_wsl2.sh</code> script below into Ubuntu WSL2 to create the entire folder tree offline without internet or <code>/mnt/c</code>.</p>
   
 <details class="file-card" open>
   <summary>

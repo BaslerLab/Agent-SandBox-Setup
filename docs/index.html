@@ -578,7 +578,7 @@
     </div>
 
     <div class="q-block" id="q-path-block">
-      <div class="q-title">2. Which sandbox &amp; host path? <span class="q-hint">Not sure? Keep Path A (recommended).</span></div>
+      <div class="q-title">2. Which Podman host path? <span class="q-hint">Not sure? Keep Path A (recommended).</span></div>
       <div class="opt-grid" data-group="path">
         <button type="button" class="opt-btn active" data-val="wsl2" onclick="setOpt('path','wsl2')">
           <span class="opt-main">Path A: Ubuntu WSL2 + Rootless Podman</span>
@@ -587,10 +587,6 @@
         <button type="button" class="opt-btn" data-val="win11" onclick="setOpt('path','win11')">
           <span class="opt-main">Path B: Windows 11 Podman Desktop</span>
           <span class="opt-sub">Manage containers natively from PowerShell (port 2223)</span>
-        </button>
-        <button type="button" class="opt-btn" data-val="bwrap" onclick="setOpt('path','bwrap')">
-          <span class="opt-main">2-Min CLI-Only Folder Jail (bwrap)</span>
-          <span class="opt-sub">No container build, CLI agents only, shares WSL2 OS</span>
         </button>
       </div>
     </div>
@@ -618,7 +614,7 @@
         </button>
         <button type="button" class="opt-btn" data-val="installed" onclick="setOpt('wsl','installed')">
           <span class="opt-main">Ubuntu WSL2 installed (stock defaults)</span>
-          <span class="opt-sub">Disconnect C:\ automount + install Podman / bwrap</span>
+          <span class="opt-sub">Disconnect C:\ automount + install Podman</span>
         </button>
         <button type="button" class="opt-btn" data-val="ready" onclick="setOpt('wsl','ready')">
           <span class="opt-main">Already isolated (C:\ unmounted) &amp; tool installed</span>
@@ -655,23 +651,12 @@
         </button>
       </div>
 
-      <div class="opt-grid hidden" id="bwrap-net-grid" data-group="bwrapNet">
-        <button type="button" class="opt-btn active" data-val="direct" onclick="setOpt('bwrapNet','direct')">
-          <span class="opt-main">Direct Internet</span>
-          <span class="opt-sub">Allows CLI agent API calls &amp; package downloads</span>
-        </button>
-        <button type="button" class="opt-btn" data-val="offline" onclick="setOpt('bwrapNet','offline')">
-          <span class="opt-main">Offline (--offline)</span>
-          <span class="opt-sub">Unshares network namespace inside bwrap jail</span>
-        </button>
-      </div>
-
       <div class="sub-controls hidden" id="proxy-profiles-box">
         <strong>Allowed domain profiles:</strong>
         <label><input type="checkbox" checked onchange="toggleProfile('core', this.checked)"> <code>core</code> (Ubuntu, GitHub, PyPI, uv/Astral, Google/Antigravity)</label>
         <label><input type="checkbox" checked onchange="toggleProfile('bio', this.checked)"> <code>bio</code> (Bioconda, Pixi, R, NCBI, UniProt, RCSB)</label>
         <label><input type="checkbox" checked onchange="toggleProfile('ml', this.checked)"> <code>ml</code> (PyTorch, NVIDIA CUDA, HuggingFace)</label>
-        <label><input type="checkbox" checked onchange="toggleProfile('agents', this.checked)"> <code>agents</code> (Anthropic, OpenAI, npm, yarn)</label>
+        <label><input type="checkbox" checked onchange="toggleProfile('agents', this.checked)"> <code>agents</code> (Anthropic, Claude, OpenAI, OpenCode, Antigravity CLI, npm)</label>
         <label><input type="checkbox" onchange="toggleProfile('rust', this.checked)"> <code>rust</code> (crates.io, rustup)</label>
       </div>
     </div>
@@ -748,7 +733,6 @@ const DEFAULT_STATE = {
   wsl: 'fresh',
   level: 'l1',
   net: 'direct',
-  bwrapNet: 'direct',
   profiles: ['core', 'bio', 'ml', 'agents'],
   ide: 'antigravity',
   distro: 'Ubuntu',
@@ -763,9 +747,11 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
     const parsed = JSON.parse(raw);
+    const normPath = parsed.path === 'win11' ? 'win11' : 'wsl2';
     return {
       ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
       ...parsed,
+      path: normPath,
       profiles: Array.isArray(parsed.profiles) ? parsed.profiles : ['core', 'bio', 'ml', 'agents'],
       done: (parsed.done && typeof parsed.done === 'object') ? parsed.done : {}
     };
@@ -835,27 +821,25 @@ function resetWizard() {
 }
 
 function syncControls() {
-  ['style', 'path', 'gpu', 'wsl', 'level', 'net', 'bwrapNet', 'ide'].forEach(group => {
+  ['style', 'path', 'gpu', 'wsl', 'level', 'net', 'ide'].forEach(group => {
     document.querySelectorAll(`.opt-grid[data-group="${group}"] .opt-btn`).forEach(btn => {
       btn.classList.toggle('active', btn.dataset.val === state[group]);
     });
   });
 
   const isScript = state.style === 'script';
-  const isBwrap = !isScript && state.path === 'bwrap';
-  const isWslOrBwrap = isScript || state.path === 'wsl2' || isBwrap;
+  const isWslOrScript = isScript || state.path === 'wsl2';
 
   document.getElementById('script-mode-note').classList.toggle('hidden', !isScript);
   document.getElementById('q-path-block').classList.toggle('hidden', isScript);
   document.getElementById('q-gpu-block').classList.toggle('hidden', isScript);
-  document.getElementById('q-wsl-block').classList.toggle('hidden', !isWslOrBwrap);
+  document.getElementById('q-wsl-block').classList.toggle('hidden', !isWslOrScript);
   document.getElementById('q-sec-block').classList.toggle('hidden', isScript);
-  document.getElementById('sec-grid').classList.toggle('hidden', isScript || isBwrap);
-  document.getElementById('net-grid').classList.toggle('hidden', isScript || isBwrap || state.level === 'l3');
-  document.getElementById('bwrap-net-grid').classList.toggle('hidden', isScript || !isBwrap);
-  document.getElementById('proxy-profiles-box').classList.toggle('hidden', isScript || isBwrap || state.level === 'l3' || state.net !== 'proxy');
-  document.getElementById('q-ide-block').classList.toggle('hidden', isScript || isBwrap || state.level === 'l3');
-  document.getElementById('distro-row').classList.toggle('hidden', !isWslOrBwrap);
+  document.getElementById('sec-grid').classList.toggle('hidden', isScript);
+  document.getElementById('net-grid').classList.toggle('hidden', isScript || state.level === 'l3');
+  document.getElementById('proxy-profiles-box').classList.toggle('hidden', isScript || state.level === 'l3' || state.net !== 'proxy');
+  document.getElementById('q-ide-block').classList.toggle('hidden', isScript || state.level === 'l3');
+  document.getElementById('distro-row').classList.toggle('hidden', !isWslOrScript);
   document.getElementById('fetch-row').classList.toggle('hidden', isScript || state.path !== 'wsl2' || (state.style !== 'transparent' && state.style !== 'helper'));
 
   document.getElementById('distro-input').value = state.distro;
@@ -1113,58 +1097,84 @@ function ideStepFor(hostAlias) {
 
   if (state.ide === 'ssh') {
     return {
-      title: 'Connect via Terminal SSH + Persistent tmux Session',
+      title: 'Connect via Terminal SSH + Install & Run a CLI Agent Inside tmux',
       where: 'ps',
-      desc: `From Windows PowerShell, open an interactive SSH shell inside the sandbox. Using <code>tmux</code> keeps long scripts alive even if you close the terminal.`,
-      codeLabel: 'powershell (Windows 11)',
+      desc: `From Windows PowerShell, open an interactive SSH shell inside the sandbox. Using <code>tmux</code> keeps long runs alive even if you close the terminal.`,
+      codeLabel: 'powershell (Windows 11 — open persistent SSH + tmux session)',
       code: `ssh -t ${hostAlias} "cd ~/workspace && tmux new -As work"`,
-      extraCodeLabel: 'Inside the sandbox shell — read these outputs',
-      extraCode: `id\nhostname\nls -la ~/workspace${state.gpu === 'off' ? '' : '\nnvidia-smi'}`,
+      extraCodeLabel: 'Inside the sandbox shell — verify isolation, or install your preferred CLI agent (pick one)',
+      extraCode:
+`id
+hostname
+ls -la ~/workspace${state.gpu === 'off' ? '' : '\nnvidia-smi'}
+
+# Optional — install a CLI agent directly inside /home/agent (persisted on Named Volume):
+# Claude Code:  curl -fsSL https://claude.ai/install.sh | bash
+# OpenCode:     curl -fsSL https://opencode.ai/v2/install | bash
+# Antigravity:  curl -fsSL https://antigravity.google/cli/install.sh | bash`,
       verify: '<code>id</code> prints <code>uid=1000(agent)</code> and <code>hostname</code> prints <code>' + hostAlias + '</code>.',
-      details: ['All code edits happen inside the Linux Podman volume over encrypted SSH, leaving Windows files untouched.'],
+      details: [
+        'All code edits and CLI agents run inside the Linux Podman volume over encrypted SSH, leaving Windows files untouched.',
+        '<strong>API keys for CLI agents:</strong> When running a CLI directly inside the container, consider routing API calls through a Host LiteLLM Proxy so real keys stay on the host in <code>~/.llm.env</code> (see Section 11). If using Squid proxy mode, keep the <code>agents</code> profile enabled.'
+      ],
       docAnchor: '#agents',
-      docLabel: 'Section 10: Terminal SSH & tmux'
+      docLabel: 'Section 10: Installing Desktop & CLI Agents'
     };
   }
 
-  const appName = state.ide === 'antigravity' ? 'Antigravity Desktop' : (state.ide === 'claude' ? 'Claude Desktop' : 'OpenCode Desktop');
-  const appIntro = state.ide === 'antigravity'
-    ? `Open <strong>Antigravity Desktop</strong> on Windows 11, press <code>Ctrl+Shift+P</code>, select <strong>Remote-SSH: Connect to Host...</strong>, pick <code>${hostAlias}</code>, and open folder <code>/home/agent/workspace</code>.`
-    : state.ide === 'claude'
-      ? `Open <strong>Claude Desktop</strong> on Windows 11 &rarr; click the <strong>Code</strong> tab &rarr; choose <strong>SSH</strong> &rarr; connect to <code>${hostAlias}</code> and select <code>/home/agent/workspace</code>.`
-      : `Open <strong>OpenCode Desktop</strong> on Windows 11 &rarr; click <strong>Add SSH Server</strong> &rarr; pick <code>${hostAlias}</code> and open <code>/home/agent/workspace</code>.`;
+  const appMeta = {
+    antigravity: {
+      name: 'Antigravity Desktop',
+      url: 'https://antigravity.google',
+      connect: `Open <strong>Antigravity Desktop</strong> (<a href="https://antigravity.google" target="_blank" rel="noopener">antigravity.google</a>) on Windows 11, press <code>Ctrl+Shift+P</code>, select <strong>Remote-SSH: Connect to Host...</strong>, pick <code>${hostAlias}</code>, and open folder <code>/home/agent/workspace</code>.`,
+      cliName: 'Antigravity CLI (<code>agy</code>)',
+      cliCmd: 'curl -fsSL https://antigravity.google/cli/install.sh | bash\ntmux new -s agy\ncd ~/workspace && agy'
+    },
+    claude: {
+      name: 'Claude Desktop',
+      url: 'https://claude.ai/download',
+      connect: `Open <strong>Claude Desktop</strong> (<a href="https://claude.ai/download" target="_blank" rel="noopener">claude.ai/download</a>) on Windows 11 &rarr; click the <strong>Code</strong> tab &rarr; choose <strong>SSH</strong> &rarr; connect to <code>${hostAlias}</code> and select <code>/home/agent/workspace</code>.`,
+      cliName: 'Claude Code CLI (<code>claude</code>)',
+      cliCmd: 'curl -fsSL https://claude.ai/install.sh | bash\ntmux new -s claude\ncd ~/workspace && claude'
+    },
+    opencode: {
+      name: 'OpenCode Desktop',
+      url: 'https://opencode.ai/download',
+      connect: `Open <strong>OpenCode Desktop</strong> (<a href="https://opencode.ai/download" target="_blank" rel="noopener">opencode.ai/download</a>) on Windows 11 &rarr; click <strong>Add SSH Server</strong> &rarr; pick <code>${hostAlias}</code> and open <code>/home/agent/workspace</code>.`,
+      cliName: 'OpenCode CLI (<code>opencode</code>)',
+      cliCmd: 'curl -fsSL https://opencode.ai/v2/install | bash\n# (Alternative: npm install -g @opencode/cli@latest)\ntmux new -s opencode\ncd ~/workspace && opencode'
+    }
+  }[state.ide];
 
   return {
-    title: `Connect ${appName} & Verify via Chat`,
+    title: `Install & Connect ${appMeta.name} (or CLI Equivalent) & Verify via Chat`,
     where: 'ide',
-    desc: `${appIntro} Once the new Remote-SSH window opens, <strong>paste this prompt into the new AI chat</strong> so the agent runs inside the sandbox and shows you the output:`,
+    desc: `${appMeta.connect} Once the new Remote-SSH window opens, <strong>paste this prompt into the new AI chat</strong> so the agent runs inside the sandbox and shows you the output:`,
     codeLabel: 'Paste into your new Remote-SSH AI chat (recommended check)',
     code: promptText,
-    extraCodeLabel: 'Or check in the IDE built-in terminal (press Ctrl+backtick inside IDE) or Windows PowerShell',
+    extraCodeLabel: 'Or check in the IDE built-in terminal (Ctrl+backtick inside IDE) / Windows PowerShell',
     extraCode: `ssh ${hostAlias} "id && hostname && mountpoint /mnt/c"`,
     verify: 'Confirm the IDE status bar says <strong><code>SSH: ' + hostAlias + '</code></strong> (NOT Local Windows), <code>id</code> shows <code>uid=1000(agent)</code>, and <code>/mnt/c</code> is absent / not a mountpoint.',
     details: [
-      '<strong>Did you know Antigravity Desktop also has a terminal?</strong> Just like VS Code, press <code>Ctrl+&#96;</code> (Ctrl + backtick) or click <strong>Terminal &rarr; New Terminal</strong> anytime to run shell commands inside the container.',
+      `<strong>Desktop App installer (on Windows 11):</strong> Download from <a href="${appMeta.url}" target="_blank" rel="noopener">${appMeta.url}</a>. Running the GUI on Windows keeps your subscription / API keys out of the container.`,
+      `<strong>Prefer the ${appMeta.cliName} inside <code>ssh ${hostAlias}</code>?</strong> Install and launch it inside <code>tmux</code> inside the sandbox:<pre style="margin-top:6px;border-radius:6px;"><code>${escHtml(appMeta.cliCmd)}</code></pre>`,
+      ...(state.ide === 'antigravity' ? ['<strong>Did you know Antigravity Desktop also has a terminal?</strong> Press <code>Ctrl+&#96;</code> (Ctrl + backtick) or click <strong>Terminal &rarr; New Terminal</strong> anytime to run shell commands inside the container.'] : []),
       '<strong>Keep WSL2 awake between edits:</strong> Keep one Ubuntu WSL2 terminal minimized, or run <code>sudo loginctl enable-linger $USER</code> once inside Ubuntu so Windows doesn\'t sleep WSL2 after 8 seconds of inactivity.'
     ],
     docAnchor: '#agents',
-    docLabel: 'Section 10: Desktop IDEs & Verification'
+    docLabel: 'Section 10: Desktop & CLI Agent Setup'
   };
 }
 
 function buildAgentSteps(distro) {
   const pathText = state.path === 'win11'
     ? 'Path B (Windows 11 Podman Desktop, Win11-Podman-Box port 2223)'
-    : state.path === 'bwrap'
-      ? '2-Minute CLI-Only Folder Jail (bwrap-sandbox.sh in Ubuntu WSL2)'
-      : `Path A (Ubuntu WSL2 distro "${distro}", WSL2-Podman-Box port 2222)`;
+    : `Path A (Ubuntu WSL2 distro "${distro}", WSL2-Podman-Box port 2222)`;
   const gpuText = state.gpu === 'off' ? 'CPU-only (USE_GPU=0)' : 'NVIDIA GPU auto-detect (USE_GPU=auto)';
-  const secText = state.path === 'bwrap'
-    ? (state.bwrapNet === 'offline' ? 'bwrap --offline' : 'bwrap with internet')
-    : (state.level === 'l3'
-        ? 'Level 3 Air-Gapped (--network none)'
-        : `${state.level === 'l2' ? 'Level 2 Hardened (HARDENED=1)' : 'Level 1 Standard'} + ${state.net === 'proxy' ? 'Squid Proxy (' + state.profiles.join(',') + ')' : 'Direct Network'}`);
-  const ideText = (state.path === 'bwrap' || state.level === 'l3') ? 'CLI terminal inside sandbox' : state.ide;
+  const secText = state.level === 'l3'
+    ? 'Level 3 Air-Gapped (--network none)'
+    : `${state.level === 'l2' ? 'Level 2 Hardened (HARDENED=1)' : 'Level 1 Standard'} + ${state.net === 'proxy' ? 'Squid Proxy (' + state.profiles.join(',') + ')' : 'Direct Network'}`;
+  const ideText = state.level === 'l3' ? 'CLI terminal inside sandbox' : state.ide;
 
   const steps = [];
   if (state.wsl === 'fresh' && state.path !== 'win11') {
@@ -1313,93 +1323,6 @@ powershell -ExecutionPolicy Bypass -File .\\setup-win11.ps1${dArg}`,
   return steps;
 }
 
-function buildBwrapSteps(distro) {
-  const steps = [];
-  const gFlag = state.gpu === 'off' ? '' : ' --gpu';
-  const nFlag = state.bwrapNet === 'offline' ? ' --offline' : '';
-
-  if (state.wsl === 'fresh') {
-    steps.push({
-      id: 'bw-install-wsl',
-      title: 'Install Ubuntu WSL2',
-      where: 'admin',
-      desc: 'Install Ubuntu inside WSL2 from Administrator PowerShell, reboot if prompted, and create your Linux username/password. (If WSL2 is not enabled yet, expand <strong>More details</strong> below.)',
-      codeLabel: 'powershell (Run as Administrator)',
-      code: `wsl --install -d ${distro}`,
-      verify: '<code>wsl -l -v</code> shows <code>' + distro + '</code> on Version <code>2</code>.',
-      details: [
-        '<code>bwrap-sandbox.sh</code> runs natively inside Ubuntu WSL2 without needing Podman or a container image build (~2 min total).',
-        ...wslEnableDetails(distro)
-      ],
-      docAnchor: '#bwrap-quick',
-      docLabel: 'Section 5: WSL2 bwrap Jail'
-    });
-  }
-
-  if (state.wsl !== 'ready') {
-    steps.push({
-      id: 'bw-harden-wsl',
-      title: 'Disconnect C:\\ inside WSL2 & install Bubblewrap (bwrap)',
-      where: 'wsl',
-      desc: 'Inspect <code>/etc/wsl.conf</code>, disable <code>[automount]</code>/<code>[interop]</code>, and install <code>bubblewrap</code>.',
-      codeLabel: '1) bash (Ubuntu WSL2)',
-      code:
-`[ -f /etc/wsl.conf ] && cat /etc/wsl.conf || echo "(No /etc/wsl.conf yet - safe to create)"
-sudo tee -a /etc/wsl.conf <<'EOF'
-
-[automount]
-enabled = false
-
-[interop]
-enabled = false
-appendWindowsPath = false
-EOF
-sudo apt-get update && sudo apt-get install -y bubblewrap git`,
-      extraCodeLabel: '2) powershell (Windows 11 — restart WSL2 & verify /mnt/c is unmounted)',
-      extraCode:
-`wsl --shutdown
-wsl -d ${distro} -- mountpoint /mnt/c
-wsl -d ${distro} -- ls -A /mnt/c`,
-      verify: '<code>mountpoint /mnt/c</code> prints <code>/mnt/c is not a mountpoint</code> and <code>ls -A /mnt/c</code> prints nothing.',
-      details: ['<code>bwrap</code> is CLI-only (no Desktop Remote-SSH IDE and no container <code>sudo</code>).'],
-      docAnchor: '#bwrap-quick',
-      docLabel: 'Section 5: Comparing bwrap vs Podman'
-    });
-  }
-
-  steps.push({
-    id: 'bw-clone-run',
-    title: 'Clone bwrap-sandbox.sh, check namespaces & test an isolated project shell',
-    where: 'wsl',
-    desc: 'Clone the repository inside Ubuntu WSL2, run <code>./bwrap-sandbox.sh --check</code>, and first open a jailed interactive bash shell inside a project folder.',
-    codeLabel: 'bash (Ubuntu WSL2)',
-    code:
-`git clone ${REPO_GIT} ~/agent-sandbox
-cd ~/agent-sandbox && chmod +x bwrap-sandbox.sh
-./bwrap-sandbox.sh --check
-
-mkdir -p ~/projects/my-analysis
-echo "hello from project" > ~/projects/my-analysis/test.txt
-
-# 1. Open an isolated interactive bash shell inside ~/projects/my-analysis only:
-./bwrap-sandbox.sh${gFlag}${nFlag} ~/projects/my-analysis
-
-# 2. Once inside the jailed shell, test isolation by reading real outputs:
-#    pwd && ls /workspace && ls ~ && ls /etc/ssh 2>&1 || true`,
-    extraCodeLabel: 'Once a CLI agent (e.g. claude / opencode) is installed in WSL2, wrap it like this',
-    extraCode: `./bwrap-sandbox.sh --allow-host-bin${gFlag}${nFlag} --env ANTHROPIC_API_KEY ~/projects/my-analysis -- claude`,
-    verify: 'Inside the jailed shell: <code>pwd</code> prints <code>/workspace</code>, <code>ls /workspace</code> lists <code>test.txt</code>, and <code>ls ~</code> is an empty isolated <code>/home/sandbox</code> (your real home &amp; SSH keys are completely hidden).',
-    details: [
-      '<strong>Read <code>bwrap-sandbox.sh</code> directly:</strong> Open it with <code>less bwrap-sandbox.sh</code> to see the exact Linux namespaces and bind mounts used.',
-      '<strong>Why <code>ls ~</code> is empty:</strong> <code>bwrap-sandbox.sh</code> mounts your project at <code>/workspace</code> (<code>--chdir /workspace</code>) and gives the sandbox a fresh temporary <code>$HOME</code> (<code>/home/sandbox</code>).'
-    ],
-    docAnchor: '#bwrap-quick',
-    docLabel: 'Section 5: Full bwrap Guide'
-  });
-
-  return steps;
-}
-
 function buildPodmanPathASteps(distro) {
   const steps = [];
   const d = distro;
@@ -1540,8 +1463,8 @@ nvidia-ctk cdi list`,
 cmd /c "tar --exclude=keys --exclude=docs --exclude=.git -cf - . | wsl -d ${d} -- tar -xf - -C ~/agent-sandbox"`,
       extraCodeLabel: transparent ? '2) bash (Ubuntu WSL2 — normalize LF endings & build explicitly)' : '2) bash (Ubuntu WSL2 — helper check & build)',
       extraCode: transparent
-        ? `cd ~/agent-sandbox\nfor f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f "$f" ] && tr -d '\\015' < "$f" > "$f.lf" && mv "$f.lf" "$f"; done\nchmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh\n${buildTransparentCmd.join('\n')}`
-        : `cd ~/agent-sandbox\nfor f in *.sh proxy/*.sh; do [ -f "$f" ] && tr -d '\\015' < "$f" > "$f.lf" && mv "$f.lf" "$f"; done\nchmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh\n${buildHelperCmd.join('\n')}`,
+        ? `cd ~/agent-sandbox\nfor f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f "$f" ] && tr -d '\\015' < "$f" > "$f.lf" && mv "$f.lf" "$f"; done\nchmod +x entrypoint.sh sandbox.sh proxy/*.sh\n${buildTransparentCmd.join('\n')}`
+        : `cd ~/agent-sandbox\nfor f in *.sh proxy/*.sh; do [ -f "$f" ] && tr -d '\\015' < "$f" > "$f.lf" && mv "$f.lf" "$f"; done\nchmod +x entrypoint.sh sandbox.sh proxy/*.sh\n${buildHelperCmd.join('\n')}`,
       verify: '<code>podman images</code> shows <code>localhost/agent-sandbox:latest</code>' + (needProxyImg ? ' and <code>localhost/agent-proxy:latest</code>' : '') + '.',
       details: ['<strong>Inspect what gets installed:</strong> Run <code>cat ~/agent-sandbox/Containerfile</code> anytime — it installs Ubuntu 26.04, <code>openssh-server</code>, <code>uv</code>, <code>pixi</code>, Node, Python, and non-root user <code>agent</code>.'],
       docAnchor: '#setup',
@@ -1852,27 +1775,6 @@ podman secret ls`,
 }
 
 function getDailyCard() {
-  if (state.style !== 'script' && state.path === 'bwrap') {
-    return {
-      title: 'Daily Routine: Reuse Your bwrap Project Jail',
-      intro: '<code>bwrap</code> is stateless and disposable on every exit — your project folder stays on Ubuntu WSL2 while <code>/home/sandbox</code> starts fresh each run.',
-      codeLabel: 'bash (Ubuntu WSL2)',
-      code:
-`cd ~/agent-sandbox
-./bwrap-sandbox.sh --allow-host-bin${state.gpu === 'off' ? '' : ' --gpu'}${state.bwrapNet === 'offline' ? ' --offline' : ''} ~/projects/my-analysis -- claude`,
-      extraCodeLabel: null,
-      extraCode: null,
-      faqs: [
-        { q: 'Where are my project files inside bwrap?', a: 'Mounted at <code>/workspace</code> (which is your starting directory). <code>~</code> is a clean temporary <code>/home/sandbox</code>.' },
-        { q: 'What if an agent tries to read ~/.ssh or C:\\?', a: 'WSL2 has <code>[automount]</code> off and <code>bwrap</code> mounts an empty tmpfs over <code>/home/sandbox</code>, hiding your real WSL2 files.' },
-        { q: 'When should I upgrade to Podman?', a: 'When you want Desktop IDE Remote-SSH, <code>sudo apt</code> inside the sandbox, a disposable OS layer, or Squid allowlists.' },
-        { q: 'How do I remove network access in bwrap?', a: 'Pass <code>--offline</code> to unshare the network namespace cleanly.' }
-      ],
-      docAnchor: '#bwrap-quick',
-      docLabel: 'Section 5: Daily bwrap Usage'
-    };
-  }
-
   const isPathB = state.style !== 'script' && state.path === 'win11';
   const boxName = isPathB ? 'Win11-Podman-Box' : 'WSL2-Podman-Box';
   const volName = isPathB ? 'win11-podman-home' : 'wsl2-podman-home';
@@ -1960,9 +1862,6 @@ function render() {
   } else if (state.style === 'script') {
     steps = buildScriptSteps(distro);
     summary = `Guided PowerShell installer (setup-win11.ps1) for Path A on Ubuntu WSL2 "${distro}".`;
-  } else if (state.path === 'bwrap') {
-    steps = buildBwrapSteps(distro);
-    summary = `2-Minute CLI Folder Jail (bwrap) inside Ubuntu WSL2 "${distro}" (${state.gpu === 'off' ? 'CPU-only' : 'GPU'}, ${state.bwrapNet === 'offline' ? 'Offline' : 'Direct Net'}).`;
   } else if (state.path === 'win11') {
     steps = buildPodmanPathBSteps();
     summary = `Path B (${state.style === 'transparent' ? 'Transparent podman commands' : 'sandbox.ps1 helper'} | ${state.level.toUpperCase()} | ${state.gpu === 'off' ? 'CPU-only' : 'NVIDIA GPU'} | ${state.level === 'l3' ? 'Air-gapped' : (state.net === 'proxy' ? 'Squid: ' + state.profiles.join(',') : 'Direct Net')}).`;

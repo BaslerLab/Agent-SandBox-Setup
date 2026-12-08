@@ -57,16 +57,16 @@ Record these facts silently:
 - **PowerShell script policy (if using Path B `sandbox.ps1`):** If `Get-ExecutionPolicy` for `CurrentUser` and `LocalMachine` is `Undefined`/`Restricted`, run Path B commands with `powershell -ExecutionPolicy Bypass -File .\sandbox.ps1 ...` (or ask the user to run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once).
 
 Before modifying anything, confirm or ask the user these **3 quick questions** *(unless the user already specified them in their prompt)*:
-1. **Desktop GUI or CLI-Only?**
-   - *Default (Recommended):* Rootless Podman container (works with **Antigravity Desktop**, **Claude Desktop**, **OpenCode Desktop**, plus CLI in `tmux`).
-   - *Quick CLI-only option (2 minutes, no container build, Ubuntu WSL2):* `bwrap-sandbox.sh`.
+1. **Desktop GUI App or CLI over SSH?**
+   - *Default (Recommended):* **Desktop App via Remote-SSH** (**Antigravity Desktop** `antigravity.google`, **Claude Desktop** `claude.ai/download`, or **OpenCode Desktop** `opencode.ai/download`) connected to the Rootless Podman container (API keys stay safely on Windows).
+   - *CLI-only workflow:* Same Rootless Podman container accessed via `ssh` + `tmux` (installing `agy`, `claude`, or `opencode` inside the sandbox).
 2. **Path A (Ubuntu WSL2 — recommended) or Path B (Windows 11 Podman Desktop)?**
    - Pick **Path A** (`WSL2-Podman-Box`, port `2222`, `./sandbox.sh`) unless the user specifically prefers managing via Podman Desktop on Windows (`Win11-Podman-Box`, port `2223`, `.\sandbox.ps1`).
 3. **Security Level & Network Mode?**
    - *Start here:* **Level 1 Standard** (`sudo apt` works inside container, `mask=/proc/*`, `--dns-search=.`, `--tz=local`) + Direct network (`USE_PROXY=0`), OR
    - *Stricter:* **Level 2 Hardened** (`HARDENED=1`, no `sudo`, `--cap-drop=ALL`, `--read-only` rootfs) and/or **Squid domain allowlist proxy** (`USE_PROXY=1` + `PROXY_PROFILES=core,bio,ml,agents`). *(Using modular `PROXY_PROFILES` enables CLI/ML/bio domains cleanly without manually editing `proxy-config/allowed-domains.txt`; reload anytime with `./sandbox.sh reload-proxy` or `.\sandbox.ps1 reload-proxy`.)*
 
-If the user chose **Quick CLI-only `bwrap`**, pause the Podman path and walk them through `GUIDE.md` Section 5 ("2-Minute WSL2 CLI Folder Jail (`bwrap-sandbox.sh`)": `sudo apt-get install -y bubblewrap`, `./bwrap-sandbox.sh --check`, `./bwrap-sandbox.sh <project_dir>`). Otherwise proceed through Phases 1–7.
+Proceed through Phases 1–7 matching their Path A or Path B and Desktop GUI vs. CLI preferences.
 
 ---
 
@@ -153,7 +153,7 @@ Run each gate **in order**, checking whether it is already done before asking th
      ```bash
      cd ~/agent-sandbox
      sed -i 's/\r$//' *.sh proxy/*.sh
-     chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/entrypoint.sh proxy/reload-allowlist.sh
+     chmod +x entrypoint.sh sandbox.sh proxy/entrypoint.sh proxy/reload-allowlist.sh
      ./sandbox.sh check
      ```
   3. Build the image (warn the user that the first build downloads ~1–2 GB and takes **3–8 minutes**; set command timeout >= 10 minutes instead of assuming it hung):
@@ -196,8 +196,8 @@ Once Gate 6 passes, **DO NOT** run the user's research analysis or coding tasks 
 
 1. **WSL2 idle tip (Path A):** Keep one Ubuntu WSL2 terminal window open/minimized (or enable `sudo loginctl enable-linger $USER` once in WSL2) so Windows does not stop WSL2 ~8 seconds after the last terminal closes.
 2. **Open a NEW window inside the sandbox:**
-   - **Antigravity Desktop:** Open Command Palette (`Ctrl+Shift+P`) → **Connect to SSH Host...** → **`WSL2-Podman-Box`** (or `Win11-Podman-Box`) → open `/home/agent/workspace`.
-   - **Claude Desktop:** Open **Code** tab → select **SSH** → **`WSL2-Podman-Box`**.
-   - **OpenCode Desktop / CLI:** **Add SSH server** → **`WSL2-Podman-Box`**, or run `ssh WSL2-Podman-Box` + `tmux`.
+   - **Antigravity Desktop** ([`antigravity.google`](https://antigravity.google)): Open Command Palette (`Ctrl+Shift+P`) → **Connect to SSH Host...** → **`WSL2-Podman-Box`** (or `Win11-Podman-Box`) → open `/home/agent/workspace`. *(CLI inside box: `curl -fsSL https://antigravity.google/cli/install.sh | bash` + `tmux new -s agy`.)*
+   - **Claude Desktop** ([`claude.ai/download`](https://claude.ai/download)): Open **Code** tab → select **SSH** → **`WSL2-Podman-Box`**. *(CLI inside box: `curl -fsSL https://claude.ai/install.sh | bash` + `tmux new -s claude`.)*
+   - **OpenCode Desktop / CLI** ([`opencode.ai/download`](https://opencode.ai/download)): **Add SSH server** → **`WSL2-Podman-Box`**, or run `ssh WSL2-Podman-Box`, install `curl -fsSL https://opencode.ai/v2/install | bash`, and launch inside `tmux`.
 3. **Verify before starting work:** Confirm the app shows **`SSH: WSL2-Podman-Box`** (or `Win11-Podman-Box`) — **NOT `Local Windows`**.
 4. **Close this Windows host setup chat.** All future code edits, package installs, and data analysis should happen inside the new Remote-SSH window.

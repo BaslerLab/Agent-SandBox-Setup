@@ -1,7 +1,7 @@
 # Complete Architecture, Operations & Advanced Reference (`GUIDE.md`)
 
 > **First time here?** Start with [START_HERE.md](START_HERE.md) (or run `powershell -ExecutionPolicy Bypass -File .\setup-win11.ps1` / open [docs/Agent_Sandbox_Guide_Win11.html](docs/Agent_Sandbox_Guide_Win11.html)).  
-> **GUIDE.md** is the single consolidated technical reference covering architecture, security modes (`Levels 1–3`), file transfers, parallel projects, `bwrap-sandbox.sh`, the optional Podman Desktop alternative (`sandbox.ps1`), and 2026 GPU alternatives.
+> **GUIDE.md** is the single consolidated technical reference covering architecture, security modes (`Levels 1–3`), file transfers, parallel projects, installing Desktop Apps vs. CLIs, how built-in `bwrap` harnesses relate to Desktop Apps & sciCORE HPC, the optional Podman Desktop alternative (`sandbox.ps1`), and 2026 GPU alternatives.
 
 ---
 
@@ -27,13 +27,12 @@ An isolated Podman sandbox cleanly separates three concerns:
 | `START_HERE.md` | 1-page Golden Path quickstart + visual 5-step roadmap diagram |
 | `setup-win11.ps1` | Guided interactive Win11 PowerShell installer (`-DryRun`, explains each boundary) |
 | `AGENT_SETUP_GUIDE.md` | Machine-readable runbook with safety red lines for AI-guided setup |
-| `GUIDE.md` | Consolidated architecture, modes, file transfer, `bwrap`, Path B & GPU alternatives reference |
+| `GUIDE.md` | Consolidated architecture, modes, file transfer, Desktop/CLI setup, `bwrap`/sciCORE comparison, Path B & GPU reference |
 | `.gitignore` / `.containerignore` / `.gitattributes` | Never commit keys/data; never bake secrets into images; force LF line endings |
 | `Containerfile` / `entrypoint.sh` | Ubuntu 26.04 image + dual-mode SSH entrypoint (Level 1 `:22` & Level 2 `:2222`) |
 | `sandbox.sh` / `sandbox.ps1` | Lifecycle helpers (`start`, `stop`, `mode`, `check`, `audit`, `export`, `reload-proxy`) |
-| `bwrap-sandbox.sh` | 2-minute Bubblewrap CLI folder jail (Zero build, mirrors sciCORE HPC) |
 | `proxy/*` & `proxy-config/profiles/*.txt` | Optional Squid allowlist + `socat` SSH relay (`core`, `bio`, `ml`, `agents`, `rust`) |
-| `docs/` | Self-contained HTML handbook (9 zoomable SVGs + 4-pill wizard + inline onboarding), `.docx`, and 18-slide `.pptx` |
+| `docs/` | Interactive Setup Wizard (`docs/index.html`), full HTML handbook (`9` SVGs), `.docx`, and `15`-slide `.pptx` |
 
 ---
 
@@ -131,24 +130,25 @@ wsl --manage Ubuntu --set-sparse true
 
 ---
 
-## 5. 2-Minute WSL2 CLI Folder Jail (`bwrap-sandbox.sh`)
+## 5. How Built-In CLI Sandboxes (`bwrap`) Relate to Desktop Apps & sciCORE HPC
 
-When you only run **CLI agents** (`claude`, `opencode`, `codex`) inside Ubuntu WSL2 and don't want to build a container image yet, `bwrap-sandbox.sh` wraps Bubblewrap (`bwrap`) using the same namespace technique used on **sciCORE HPC**:
+Many users ask why this repository focuses on **Rootless Podman + Desktop Remote-SSH** rather than shipping a standalone Bubblewrap (`bwrap`) shell script. On Linux and WSL2, modern CLI agent harnesses (such as Claude Code `/sandbox` and Codex) already use Linux namespaces / `bwrap` under the hood to isolate spawned shell commands, and shared HPC clusters like **sciCORE** (`docs.scicore.unibas.ch/HPC%20Cluster/usingagents/`) deploy Bubblewrap centrally on login nodes where container daemons or `sudo` are unavailable.
 
-```bash
-sudo apt-get update && sudo apt-get install -y bubblewrap
-cd ~/agent-sandbox && chmod +x bwrap-sandbox.sh
-./bwrap-sandbox.sh --check
+- **Where built-in `bwrap` shines (and on sciCORE):** Quick CLI-only runs on an already-configured Linux host or shared HPC node with direct access to multi-TB cluster storage and centrally managed profiles.
+- **Why local Windows 11 workstations step up to Rootless Podman:**
+  1. **Desktop Apps over SSH:** **Antigravity Desktop**, **Claude Desktop (Code tab → SSH)**, and **OpenCode Desktop** connect natively to Podman's hardened OpenSSH endpoint (`127.0.0.1:2222`) while keeping GUI rendering and API keys on Windows — avoiding `\\wsl.localhost\` path glitches and keeping secrets outside the box.
+  2. **Clean OS & `sudo` boundary:** Level 1 gives full `sudo apt install` + compilers without touching WSL2 or Windows; Level 2 freezes the rootfs `--read-only` with `--cap-drop=ALL`.
+  3. **2-second reset & per-project isolation:** Replace the container shell without touching `/home/agent`, and enforce pre-DNS domain filtering via Squid or `--network none`.
 
-# Interactive jailed shell (hides ~/ & ~/.ssh; only project folder writable)
-./bwrap-sandbox.sh --allow-host-bin --input ~/datasets/exp1 --env ANTHROPIC_API_KEY \
-  ~/projects/rna-seq -- claude
+### Installing & Connecting AI Agents (Desktop Apps on Windows 11 vs. CLIs Inside Sandbox)
 
-# Offline GPU script:
-./bwrap-sandbox.sh --offline --gpu ~/projects/folding -- python3 run_fold.py
-```
-- **Pros:** Starts in `<1s`, zero build, `--clearenv`, isolates `HOME=/home/sandbox` (`tmpfs`), teaches HPC cluster sandboxing (`docs.scicore.unibas.ch/HPC%20Cluster/usingagents/`).
-- **Cons:** **CLI-only** (no Desktop IDE Remote-SSH), **no `sudo`/`apt`**, shares host WSL2 packages/libraries, and no 2-second OS reset.
+| Agent | Desktop App (Windows 11 → Remote-SSH into `WSL2-Podman-Box`) | CLI Equivalent (Run inside `ssh WSL2-Podman-Box` + `tmux`) |
+| :--- | :--- | :--- |
+| **Antigravity** | Install from **https://antigravity.google** → `Ctrl+Shift+P` → **Connect to SSH Host...** → `WSL2-Podman-Box` → `/home/agent/workspace` | `curl -fsSL https://antigravity.google/cli/install.sh \| bash`<br>then `tmux new -s agy` → `cd ~/workspace && agy` |
+| **Claude Code** | Install **Claude Desktop** from **https://claude.ai/download** → **Code** tab → **SSH** → `WSL2-Podman-Box` | `curl -fsSL https://claude.ai/install.sh \| bash`<br>then `tmux new -s claude` → `cd ~/workspace && claude` |
+| **OpenCode** | Install **OpenCode Desktop** from **https://opencode.ai/download** → **Add SSH server** → `WSL2-Podman-Box` | `curl -fsSL https://opencode.ai/v2/install \| bash` *(or `npm install -g @opencode/cli@latest`)*<br>then `tmux new -s opencode` → `cd ~/workspace && opencode` |
+
+*(Optional Windows-native CLI installers for host-side testing only: `irm https://antigravity.google/cli/install.ps1 | iex` and `irm https://claude.ai/install.ps1 | iex`. Inside Squid proxy mode, enable `agents` in `PROXY_PROFILES` so `.antigravity.google`, `.claude.ai`, `.anthropic.com`, `.openai.com`, and `.opencode.ai` stay reachable.)*
 
 ---
 
@@ -199,7 +199,7 @@ Because Linux CUDA on Windows 11 flows through WSL2 `/dev/dxg` (GPU-PV), almost 
 | :--- | :--- | :--- | :--- |
 | **WSL2 (`C:\` off) + Rootless Podman (L1–L3)** | **Yes (Full CDI)** | Hyper-V VM + userns + L2 (`--cap-drop=ALL`, `--read-only`, non-root `sshd`, RAM host key) + L3 `--network none` | **Apache 2.0 Free.** Full Desktop Remote-SSH, L1 `sudo`, 2s reset. Shares 1 WSL2 kernel across containers. |
 | **NVIDIA OpenShell (CNCF)** | **Experimental on WSL2** | Strong control plane (Supervisor + Cedar policy + L7 proxy + opaque secret brokering) | **Apache 2.0 Free.** Known WSL2 K3s/GPU onboarding stalls; heavier control plane; not built for simple IDE Remote-SSH. |
-| **CLI Harnesses (`claude /sandbox`, `srt`, `bwrap`)** | **Yes** (inherits WSL2) | **Weaker:** default `/sandbox` wraps spawned bash commands (file tools/MCP/hooks run outside jail) | Free/tool-dependent. Great 2-min CLI-only start; **no `sudo`**, **no OS reset**, **no Desktop SSH**. |
+| **CLI Harnesses (`claude /sandbox`, `srt`, `bwrap`)** | **Yes** (inherits WSL2) | **Weaker:** default `/sandbox` wraps spawned bash commands (file tools/MCP/hooks run outside jail) | Free/tool-dependent. Built into CLI tools & sciCORE HPC; **no `sudo`**, **no OS reset**, **no Desktop SSH**. |
 | **Dev Containers (Podman vs. Docker)** | **Yes** (via WSL2) | Equivalent **only** in Named-Volume clone mode (defaults mount `C:\`) | Podman: **Apache 2.0 Free**. Docker Desktop SSA requires **paid seats** for many non-student university staff & orgs ≥250 staff / ≥$10M revenue. |
 | **Docker `sbx` / gVisor `nvproxy` / Win Sandbox `.wsb` / Hyper-V DDA** | **No Linux CUDA on Win11** | Hardware microVM (`sbx`, `.wsb`) or Go Sentry kernel (`runsc`) | `sbx` VFIO GPU is bare-metal Linux only; `nvproxy` rejects `/dev/dxg`; `.wsb` lacks Linux CUDA; DDA detaches entire RTX card from Windows. |
 

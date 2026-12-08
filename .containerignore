@@ -18,4 +18,3 @@ docs/
 sandbox.sh
 sandbox.ps1
 setup-win11.ps1
-bwrap-sandbox.sh

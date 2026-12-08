@@ -101,7 +101,7 @@ if (Confirm-Step "Copy recipe files to ~/agent-sandbox in $Distro and run check 
     if ($DryRun) {
         Write-Host "[DryRun] wsl -d $Distro -- mkdir -p ~/agent-sandbox"
         Write-Host "[DryRun] Push-Location '$ScriptDir'; cmd /c 'tar --exclude=keys --exclude=docs --exclude=.git -cf - . | wsl -d $Distro -- tar -xf - -C ~/agent-sandbox'"
-        Write-Host "[DryRun] wsl -d $Distro -- bash -lc 'cd ~/agent-sandbox && for f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f `$f ] && tr -d \\015 < `$f > `$f.lf && mv `$f.lf `$f; done && chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh && ./sandbox.sh check'"
+        Write-Host "[DryRun] wsl -d $Distro -- bash -lc 'cd ~/agent-sandbox && for f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f `$f ] && tr -d \\015 < `$f > `$f.lf && mv `$f.lf `$f; done && chmod +x entrypoint.sh sandbox.sh proxy/*.sh && ./sandbox.sh check'"
         if (-not $SkipBuild) { Write-Host "[DryRun] wsl -d $Distro -- bash -lc 'cd ~/agent-sandbox && ./sandbox.sh build'" }
     } else {
         & wsl.exe -d $Distro -- mkdir -p ~/agent-sandbox
@@ -113,7 +113,7 @@ if (Confirm-Step "Copy recipe files to ~/agent-sandbox in $Distro and run check 
             Pop-Location
         }
         if ($LASTEXITCODE -ne 0) { throw "tar staging into $Distro failed (exit $LASTEXITCODE)." }
-        & wsl.exe -d $Distro -- bash -lc 'cd ~/agent-sandbox && for f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f $f ] && tr -d \\015 < $f > $f.lf && mv $f.lf $f; done && chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh && ./sandbox.sh check'
+        & wsl.exe -d $Distro -- bash -lc 'cd ~/agent-sandbox && for f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f $f ] && tr -d \\015 < $f > $f.lf && mv $f.lf $f; done && chmod +x entrypoint.sh sandbox.sh proxy/*.sh && ./sandbox.sh check'
         if ($LASTEXITCODE -ne 0) { throw "./sandbox.sh check reported failures." }
         if (-not $SkipBuild) {
             Write-Host "  Building Ubuntu 26.04 container image (first run downloads ~1-2 GB and takes 3-8 minutes)..." -ForegroundColor Cyan

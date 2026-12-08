@@ -51,3 +51,5 @@
 # .anthropic.com
 # .claude.ai
 # .openai.com
+# .opencode.ai
+# .antigravity.google

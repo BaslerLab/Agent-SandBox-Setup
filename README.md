@@ -26,7 +26,7 @@ Clone https://github.com/BaslerLab/Agent-SandBox-Setup, read AGENTS.md and AGENT
   powershell -ExecutionPolicy Bypass -File .\setup-win11.ps1
   ```
 - **Manual Quickstart:** Follow [`START_HERE.md`](START_HERE.md) (5 one-time steps, ~15 minutes).
-- **2-Minute CLI-Only Option (Ubuntu WSL2, no container build):** Use [`bwrap-sandbox.sh`](bwrap-sandbox.sh) (see [`GUIDE.md`](GUIDE.md)).
+- **Desktop Apps vs. CLI Equivalents:** Use **Antigravity Desktop** ([`antigravity.google`](https://antigravity.google)), **Claude Desktop** ([`claude.ai/download`](https://claude.ai/download)), or **OpenCode Desktop** ([`opencode.ai/download`](https://opencode.ai/download)) on Windows 11 via Remote-SSH — or install their native CLIs (`agy`, `claude`, `opencode`) inside the sandbox + `tmux` (see [`START_HERE.md`](START_HERE.md#5-install-launch-audit--connect-your-ai-app)).
 
 ---
 
@@ -67,12 +67,11 @@ flowchart LR
 | :--- | :--- |
 | [`START_HERE.md`](START_HERE.md) | 5-step Golden Path quickstart and daily cheat sheet |
 | [`AGENT_SETUP_GUIDE.md`](AGENT_SETUP_GUIDE.md) | Full AI-guided setup state machine (Phases 0–7) & safety contract |
-| [`GUIDE.md`](GUIDE.md) | Complete reference manual, Level 1 vs Level 2 details, comparisons, & `bwrap-sandbox.sh` |
+| [`GUIDE.md`](GUIDE.md) | Complete reference manual: architecture, Levels 1–3, built-in `bwrap` / sciCORE comparison, & Desktop/CLI setup |
 | [`AGENTS.md`](AGENTS.md) / [`CLAUDE.md`](CLAUDE.md) | Root AI agent instructions auto-loaded on repo clone/open |
 | [`setup-win11.ps1`](setup-win11.ps1) | Guided interactive Windows 11 setup script (supports `-DryRun`, `-SkipBuild`) |
 | [`sandbox.sh`](sandbox.sh) | Path A launcher & lifecycle manager for Ubuntu WSL2 (recommended) |
 | [`sandbox.ps1`](sandbox.ps1) | Path B launcher & lifecycle manager for Windows 11 Podman Desktop |
-| [`bwrap-sandbox.sh`](bwrap-sandbox.sh) | Lightweight 2-minute Bubblewrap CLI folder jail for Ubuntu WSL2 |
 | [`Containerfile`](Containerfile) & [`entrypoint.sh`](entrypoint.sh) | Container image recipe and hardened SSH/workspace entrypoint |
 | [`proxy/`](proxy/) & [`proxy-config/`](proxy-config/) | Optional Squid egress allowlist container and modular domain profiles |
 | [`docs/`](docs/) | Interactive Setup Wizard ([`docs/index.html`](docs/index.html)), Full Guide ([`Agent_Sandbox_Guide_Win11.html`](docs/Agent_Sandbox_Guide_Win11.html)), Word (`.docx`), & Slides (`.pptx`) |

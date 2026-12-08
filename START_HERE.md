@@ -103,7 +103,7 @@ Inside **Ubuntu WSL2**:
 ```bash
 cd ~/agent-sandbox
 sed -i 's/\r$//' *.sh proxy/*.sh
-chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh
+chmod +x entrypoint.sh sandbox.sh proxy/*.sh
 ./sandbox.sh check
 ./sandbox.sh build
 ```
@@ -131,11 +131,20 @@ Host WSL2-Podman-Box
 "@ | Add-Content -Path "$HOME\.ssh\config" -Encoding ascii
 ```
 
-### 5. Launch, Audit & Connect Your Desktop App
+### 5. Install, Launch, Audit & Connect Your AI App
 Inside **Ubuntu WSL2**: `./sandbox.sh start && ./sandbox.sh audit`  
 From **Windows PowerShell**: `ssh WSL2-Podman-Box "id && hostname && (nvidia-smi || echo CPU-only)"`  
-Then open **Antigravity Desktop** (`Ctrl+Shift+P` → **Connect to SSH Host...** → **`WSL2-Podman-Box`** → `/home/agent/workspace`) or **Claude Desktop** (**Code → SSH → `WSL2-Podman-Box`**), and ask the new chat inside the sandbox to run `id && hostname && mountpoint /mnt/c` to confirm isolation.  
 *(Tip: keep one Ubuntu WSL2 window open or run `sudo loginctl enable-linger $USER` so Windows doesn't idle-stop WSL2 after 8s.)*
+
+Choose either a **Desktop App on Windows 11** *(recommended — API keys stay on Windows)* or its **CLI equivalent inside the sandbox + `tmux`**:
+
+| Tool | Desktop App (Install on Windows 11 → Connect via SSH) | CLI Equivalent (Run inside `ssh WSL2-Podman-Box` + `tmux`) |
+| :--- | :--- | :--- |
+| **Antigravity** | Install from **https://antigravity.google** → `Ctrl+Shift+P` → **Connect to SSH Host...** → `WSL2-Podman-Box` → `/home/agent/workspace` | `curl -fsSL https://antigravity.google/cli/install.sh \| bash` then `tmux new -s agy` and `cd ~/workspace && agy` |
+| **Claude Code** | Install **Claude Desktop** from **https://claude.ai/download** → **Code** tab → **SSH** → `WSL2-Podman-Box` | `curl -fsSL https://claude.ai/install.sh \| bash` then `tmux new -s claude` and `cd ~/workspace && claude` |
+| **OpenCode** | Install **OpenCode Desktop** from **https://opencode.ai/download** → **Add SSH server** → `WSL2-Podman-Box` | `curl -fsSL https://opencode.ai/v2/install \| bash` *(or `npm install -g @opencode/cli@latest`)* then `tmux new -s opencode` and `cd ~/workspace && opencode` |
+
+Ask the new chat inside the sandbox to run `id && hostname && mountpoint /mnt/c` to confirm isolation (never work in a `Local Windows` session).
 
 ---
 
@@ -145,6 +154,6 @@ Then open **Antigravity Desktop** (`Ctrl+Shift+P` → **Connect to SSH Host...**
 | :--- | :--- |
 | **Switch security modes in 1 command (`standard`, `hardened`, `proxy`, `hardened-proxy`, `offline`)** | `./sandbox.sh mode hardened` or `./sandbox.sh mode hardened-proxy` ([GUIDE.md](GUIDE.md#2-security-levels-13-modular-squid-proxy--zero-trust-api-keys)) |
 | **Domain allowlist proxy profiles (`core,bio,ml,agents,rust`)** | `PROXY_PROFILES=core,bio,ml,agents ./sandbox.sh reload-proxy` ([allowed-domains.txt](proxy-config/allowed-domains.txt)) |
-| **2-minute CLI folder jail without building a container** | `./bwrap-sandbox.sh --allow-host-bin ~/my-project -- claude` ([GUIDE.md](GUIDE.md#5-2-minute-wsl2-cli-folder-jail-bwrap-sandboxsh)) |
+| **How built-in CLI `bwrap` sandboxes relate to Desktop Apps & sciCORE HPC** | [GUIDE.md](GUIDE.md#5-how-built-in-cli-sandboxes-bwrap-relate-to-desktop-apps--scicore-hpc) |
 | **Optional alternative: Windows 11 Podman Desktop GUI (`sandbox.ps1`, port `2223`)** | [GUIDE.md](GUIDE.md#6-secondary-alternative-windows-11-podman-desktop-sandboxps1) |
-| **Complete handbook (9 interactive SVGs, 4-click setup wizard, Word handout, 18-slide deck)** | [docs/Agent_Sandbox_Guide_Win11.html](docs/Agent_Sandbox_Guide_Win11.html), [Agent_Sandbox_Guide_Win11.docx](docs/Agent_Sandbox_Guide_Win11.docx), [Agent_Sandbox_Presentation.pptx](docs/Agent_Sandbox_Presentation.pptx) |
+| **Complete handbook (9 interactive SVGs, setup wizard, Word handout, 15-slide deck)** | [docs/Agent_Sandbox_Guide_Win11.html](docs/Agent_Sandbox_Guide_Win11.html), [Agent_Sandbox_Guide_Win11.docx](docs/Agent_Sandbox_Guide_Win11.docx), [Agent_Sandbox_Presentation.pptx](docs/Agent_Sandbox_Presentation.pptx) |

@@ -41,7 +41,7 @@ if [ "$(id -u)" -ne 0 ]; then
     if ! ensure_agent_dirs 2>/dev/null; then
         echo "ERROR: Cannot initialize ${AGENT_HOME} directories as UID $(id -u)." >&2
         echo "If this Named Volume was imported from a backup or previously used with different ownership, fix it once:" >&2
-        echo "  podman run --rm --user 0 -v <volume>:/home/${AGENT_USER} localhost/agent-sandbox:latest chown -R ${AGENT_USER}:${AGENT_USER} /home/${AGENT_USER}" >&2
+        echo "  podman run --rm --entrypoint \"\" --user 0 -v <volume>:/home/${AGENT_USER} localhost/agent-sandbox:latest chown -R ${AGENT_USER}:${AGENT_USER} /home/${AGENT_USER}" >&2
         exit 1
     fi
 

@@ -20,7 +20,8 @@ flowchart LR
 
 ### Choose How You Want to Set Up
 
-- **Option A — Guided Interactive Script *(Easiest)*:** Prints *why* each security boundary matters, asks `[Y/n]`, and automates staging, SSH keys, and launch cleanly (supports `-DryRun`):
+- **Interactive Setup Wizard (Web UI — Transparent Step-by-Step Default):** Open [`docs/index.html`](docs/index.html) (or live at **https://baslerlab.github.io/Agent-SandBox-Setup/**) to answer a few questions and get exact, non-black-box `podman` commands for your setup.
+- **Option A — Guided Interactive Script *(PowerShell)*:** Prints *why* each security boundary matters, asks `[Y/n]`, and automates staging, SSH keys, and launch cleanly (supports `-DryRun`):
   ```powershell
   powershell -ExecutionPolicy Bypass -File .\setup-win11.ps1
   ```
@@ -37,10 +38,30 @@ flowchart LR
 
 ## Manual 5 Steps to a Working Sandbox (~15 min)
 
-### 1. Disable `C:\` Mounts & Install Podman in Ubuntu WSL2
-Inside **Ubuntu WSL2** (install once in Admin PowerShell via `wsl --install -d Ubuntu` if missing; check `cat /etc/wsl.conf 2>/dev/null` first so you edit rather than duplicate an existing `[boot]` header):
+### 1. Enable WSL2 (if needed), Disable `C:\` Mounts & Install Podman in Ubuntu WSL2
+<details>
+<summary>WSL2 not enabled on your Windows 11 PC yet? (Expand for 1-minute enablement &amp; common blockers)</summary>
+
+1. **Standard way:** Open **Windows PowerShell (Run as Administrator)** and run `wsl --install -d Ubuntu`, reboot if asked, and create your Linux username/password.
+2. **If `wsl --install` fails because Windows features are disabled:** Run both in **Admin PowerShell**, reboot Windows, then finish setup:
+   ```powershell
+   dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+   dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+   # Reboot Windows, then in Admin PowerShell:
+   wsl --set-default-version 2
+   wsl --update
+   wsl --install -d Ubuntu
+   ```
+3. **Common blockers:**
+   - Error `0x80370102`: Enable **Intel VT-x / AMD-V (SVM)** virtualization in BIOS/UEFI (check *Task Manager → Performance → CPU → Virtualization: Enabled*).
+   - Managed/university PC without Admin rights: Ask IT once to enable *Windows Subsystem for Linux* and *Virtual Machine Platform*.
+   - `wsl -l -v` shows **VERSION 1**: Run `wsl --update`, then `wsl --set-version Ubuntu 2`.
+
+</details>
+
+Inside **Ubuntu WSL2** (after installing `Ubuntu` above; inspect `/etc/wsl.conf` first so you edit rather than duplicate an existing `[boot]` header):
 ```bash
-cat /etc/wsl.conf 2>/dev/null || true
+[ -f /etc/wsl.conf ] && cat /etc/wsl.conf || echo "(No /etc/wsl.conf yet - safe to create)"
 sudo tee -a /etc/wsl.conf <<'EOF'
 
 [boot]
@@ -55,18 +76,19 @@ appendWindowsPath = false
 EOF
 sudo apt-get update && sudo apt-get install -y podman openssh-client acl
 ```
-Restart WSL2 once from **Windows PowerShell**, then verify `/mnt/c` is gone and rootless Podman is active:
+Restart WSL2 once from **Windows PowerShell**, then verify `/mnt/c` is actually unmounted (empty `c/d` folder stubs may still show in `ls /mnt`, so `mountpoint` + `ls -A` is the conclusive check) and rootless Podman is active:
 ```powershell
 wsl --shutdown
-wsl -d Ubuntu -- ls /mnt
+wsl -d Ubuntu -- mountpoint /mnt/c
+wsl -d Ubuntu -- ls -A /mnt/c
 wsl -d Ubuntu -- podman info --format 'rootless={{.Host.Security.Rootless}}'
 ```
 
 ### 2. Enable NVIDIA GPU CDI *(Skip if no NVIDIA GPU — `USE_GPU=auto` falls back to CPU-only automatically)*
 Install the standard NVIDIA Windows driver on Windows 11, then once inside **Ubuntu WSL2**:
 ```bash
-curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | sudo gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
-curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g' | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list >/dev/null
+curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | sudo gpg --dearmor --yes -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g' | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list
 sudo apt-get update && sudo apt-get install -y nvidia-container-toolkit
 sudo mkdir -p /etc/cdi && sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml && sudo chmod 644 /etc/cdi/nvidia.yaml
 ```
@@ -91,8 +113,9 @@ From **Windows PowerShell**:
 ```powershell
 mkdir "$HOME\.ssh" -Force | Out-Null
 ssh-keygen -t ed25519 -f "$HOME\.ssh\wsl2_podman_box_ed25519" -C "WSL2-Podman-Box"
-wsl.exe -d Ubuntu -- podman secret rm wsl2_podman_box_pubkey 2>$null
-(Get-Content "$HOME\.ssh\wsl2_podman_box_ed25519.pub" -Raw).Replace("`r","") | wsl.exe -d Ubuntu -- podman secret create wsl2_podman_box_pubkey -
+wsl.exe -d Ubuntu -- podman secret ls
+# If replacing an old secret, run first: wsl.exe -d Ubuntu -- podman secret rm wsl2_podman_box_pubkey
+Get-Content "$HOME\.ssh\wsl2_podman_box_ed25519.pub" -Raw | wsl.exe -d Ubuntu -- sh -c 'tr -d \\015 | podman secret create wsl2_podman_box_pubkey -'
 
 @"
 
@@ -111,7 +134,7 @@ Host WSL2-Podman-Box
 ### 5. Launch, Audit & Connect Your Desktop App
 Inside **Ubuntu WSL2**: `./sandbox.sh start && ./sandbox.sh audit`  
 From **Windows PowerShell**: `ssh WSL2-Podman-Box "id && hostname && (nvidia-smi || echo CPU-only)"`  
-Then open **Antigravity Desktop** (`Ctrl+Shift+P` → **Connect to SSH Host...** → **`WSL2-Podman-Box`** → `/home/agent/workspace`) or **Claude Desktop** (**Code → SSH → `WSL2-Podman-Box`**).  
+Then open **Antigravity Desktop** (`Ctrl+Shift+P` → **Connect to SSH Host...** → **`WSL2-Podman-Box`** → `/home/agent/workspace`) or **Claude Desktop** (**Code → SSH → `WSL2-Podman-Box`**), and ask the new chat inside the sandbox to run `id && hostname && mountpoint /mnt/c` to confirm isolation.  
 *(Tip: keep one Ubuntu WSL2 window open or run `sudo loginctl enable-linger $USER` so Windows doesn't idle-stop WSL2 after 8s.)*
 
 ---

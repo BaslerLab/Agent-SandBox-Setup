@@ -56,7 +56,7 @@ Record these facts silently:
 - **GPU status:** Both `sandbox.sh` (`USE_GPU=auto`) and `sandbox.ps1` (`-Gpu auto`) now auto-detect `/etc/cdi/nvidia.yaml` and fall back cleanly to CPU-only if absent. Still record whether `nvidia-smi` succeeds so you know whether to run GPU CDI setup in Gate 3.
 - **PowerShell script policy (if using Path B `sandbox.ps1`):** If `Get-ExecutionPolicy` for `CurrentUser` and `LocalMachine` is `Undefined`/`Restricted`, run Path B commands with `powershell -ExecutionPolicy Bypass -File .\sandbox.ps1 ...` (or ask the user to run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once).
 
-Before modifying anything, ask the user these **3 quick questions**:
+Before modifying anything, confirm or ask the user these **3 quick questions** *(unless the user already specified them in their prompt)*:
 1. **Desktop GUI or CLI-Only?**
    - *Default (Recommended):* Rootless Podman container (works with **Antigravity Desktop**, **Claude Desktop**, **OpenCode Desktop**, plus CLI in `tmux`).
    - *Quick CLI-only option (2 minutes, no container build, Ubuntu WSL2):* `bwrap-sandbox.sh`.
@@ -75,13 +75,21 @@ If the user chose **Quick CLI-only `bwrap`**, pause the Podman path and walk the
 Run each gate **in order**, checking whether it is already done before asking the user to act.
 
 ### Gate 1: WSL2 Ubuntu Installed (if Path A and Ubuntu missing)
-- Inspect `wsl -l -v` output and set `<DISTRO>` to the user's installed Ubuntu distribution name (typically `Ubuntu` or `Ubuntu-24.04` — use `<DISTRO>` in all `wsl -d <DISTRO>` commands below).
+- Inspect `wsl -l -v` output and set `<DISTRO>` to the user's installed Ubuntu distribution name (typically `Ubuntu` or `Ubuntu-26.04` — use `<DISTRO>` in all `wsl -d <DISTRO>` commands below).
 - If `wsl -l -v` does **not** show an Ubuntu distro (or WSL2 is missing):
   - **Human Action Required:** Ask the user to open **Windows PowerShell (Run as Administrator)**, approve the UAC prompt, run:
     ```powershell
     wsl --install -d Ubuntu
     ```
     reboot Windows if requested, and finish creating their Ubuntu Linux username/password in the Ubuntu window that opens. Stop and wait until the user confirms Ubuntu opens cleanly.
+  - **If WSL2 is not enabled or `wsl --install` fails:**
+    - Have the user run `systeminfo | findstr /i "Virtualization Hyper-V"` (or check Task Manager → Performance → CPU for *Virtualization: Enabled*). If error `0x80370102` appears, tell them to enable **Intel VT-x / AMD-V** in BIOS/UEFI.
+    - If Windows features are disabled, give them these Admin PowerShell commands, ask them to **reboot Windows**, then run `wsl --set-default-version 2`, `wsl --update`, and `wsl --install -d Ubuntu`:
+      ```powershell
+      dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+      dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+      ```
+    - If they lack local Administrator rights (managed work/university PC), tell them IT must enable *Windows Subsystem for Linux* and *Virtual Machine Platform* once. If `wsl -l -v` shows Version `1`, instruct them to run `wsl --update` then `wsl --set-version <DISTRO> 2`.
 
 ### Gate 2: Ensure `systemd=true`, Disable `C:\` Automount & Interop + Install Rootless Podman
 - **Path A (Ubuntu WSL2):**
@@ -89,12 +97,13 @@ Run each gate **in order**, checking whether it is already done before asking th
      ```powershell
      wsl -d <DISTRO> -- cat /etc/wsl.conf
      wsl -d <DISTRO> -- ps -p 1 -o comm=
-     wsl -d <DISTRO> -- ls -la /mnt
+     wsl -d <DISTRO> -- mountpoint /mnt/c
+     wsl -d <DISTRO> -- ls -A /mnt/c
      wsl -d <DISTRO> -- podman info --format 'rootless={{.Host.Security.Rootless}}'
      ```
   2. If `/mnt/c` still exists, `PID 1` is not `systemd`, or `podman` is missing, give the user this exact block to paste into their **Ubuntu WSL2 terminal** (it needs their `sudo` password interactively):
      ```bash
-     cat /etc/wsl.conf 2>/dev/null || true
+     [ -f /etc/wsl.conf ] && cat /etc/wsl.conf || echo "(No /etc/wsl.conf yet)"
      # Include [boot] systemd=true if not already present (required for rootless Podman)
      sudo tee -a /etc/wsl.conf <<'EOF'
 
@@ -118,13 +127,14 @@ Run each gate **in order**, checking whether it is already done before asking th
   4. Wait a few seconds, then verify in **Windows PowerShell**:
      ```powershell
      wsl -d <DISTRO> -- ps -p 1 -o comm=
-     wsl -d <DISTRO> -- ls /mnt
+     wsl -d <DISTRO> -- mountpoint /mnt/c
+     wsl -d <DISTRO> -- ls -A /mnt/c
      wsl -d <DISTRO> -- podman info --format 'rootless={{.Host.Security.Rootless}} networkBackend={{.Host.NetworkBackend}} cgroupVersion={{.Host.CgroupsVersion}}'
      ```
-     Confirm `PID 1` prints `systemd`, `/mnt` shows **no `c` directory**, and `rootless=true`.
+     Confirm `PID 1` prints `systemd`, `mountpoint /mnt/c` prints `/mnt/c is not a mountpoint` (`ls -A /mnt/c` empty — note empty stub directories in `ls /mnt` are harmless), and `rootless=true`.
 
 - **Path B (Windows 11 Podman Desktop):**
-  - Verify `podman machine inspect --format "{{.Rootful}}"` prints `false`. If creating a dedicated VM (`podman machine init --now agent-vm && podman system connection default agent-vm`), pass `-MachineName agent-vm` (or let `sandbox.ps1` auto-detect it). Inside `podman machine ssh <vm>`, disable `[automount]` and `[interop]`, then restart the VM (`podman machine stop <vm> && podman machine start <vm>`) and verify `/mnt/c` is absent.
+  - Verify `podman machine inspect --format "{{.Rootful}}"` prints `false`. If creating a dedicated VM (`podman machine init --now agent-vm`, then `podman system connection default agent-vm` on separate lines for PowerShell 5.1 compatibility), pass `-MachineName agent-vm` (or let `sandbox.ps1` auto-detect it). Inside `podman machine ssh <vm>`, disable `[automount]` and `[interop]`, then restart the VM (`podman machine stop <vm>` followed by `podman machine start <vm>`) and verify `mountpoint /mnt/c` reports `not a mountpoint`.
 
 ### Gate 3: NVIDIA GPU CDI Setup (ONLY if Phase 0 `nvidia-smi` succeeded)
 - If Phase 0 showed no NVIDIA GPU, **skip Gate 3 completely** and use `USE_GPU=0` / `-CpuOnly` from now on.
@@ -160,9 +170,9 @@ Run each gate **in order**, checking whether it is already done before asking th
 Run these checks in **Windows PowerShell** so duplicate keys/config entries never happen:
 1. Check if the dedicated private key already exists (`Test-Path "$HOME\.ssh\wsl2_podman_box_ed25519"` for Path A, or `win11_podman_box_ed25519` for Path B).
    - If missing, either ask the user to run `ssh-keygen -t ed25519 -f "$HOME\.ssh\wsl2_podman_box_ed25519" -C "WSL2-Podman-Box"` (telling them they can press Enter twice for no passphrase or set one), or confirm before generating cleanly.
-2. Pipe **ONLY `.pub`** with clean LF endings to Podman secret:
-   - Path A: `wsl.exe -d <DISTRO> -- podman secret rm wsl2_podman_box_pubkey 2>$null; (Get-Content "$HOME\.ssh\wsl2_podman_box_ed25519.pub" -Raw).Replace("`r","") | wsl.exe -d <DISTRO> -- podman secret create wsl2_podman_box_pubkey -`
-   - Path B: `podman secret rm win11_podman_box_pubkey 2>$null; (Get-Content "$HOME\.ssh\win11_podman_box_ed25519.pub" -Raw).Replace("`r","") | podman secret create win11_podman_box_pubkey -`
+2. Pipe **ONLY `.pub`** with clean LF endings (stripped on the Linux side via `tr -d \\015` so PowerShell 5.1 never re-adds `\r\n`) to Podman secret (run `podman secret rm <name>` first only if replacing an existing secret):
+   - Path A: `Get-Content "$HOME\.ssh\wsl2_podman_box_ed25519.pub" -Raw | wsl.exe -d <DISTRO> -- sh -c 'tr -d \\015 | podman secret create wsl2_podman_box_pubkey -'`
+   - Path B: `Get-Content "$HOME\.ssh\win11_podman_box_ed25519.pub" -Raw | podman machine ssh -- 'tr -d \\015 | podman secret create win11_podman_box_pubkey -'`
 3. **Check `~/.ssh/config` BEFORE appending** (`Select-String -Path "$HOME\.ssh\config" -Pattern "Host WSL2-Podman-Box"` — only append the `Host ...` block if absent, always ensuring `ForwardAgent no`, `IdentitiesOnly yes`, `UserKnownHostsFile ~/.ssh/known_hosts_...`, `StrictHostKeyChecking accept-new`).
 
 ### Gate 6: Launch Container & Run Automated Security Verification

@@ -53,13 +53,13 @@ Write-Host "Target WSL2 distro: $Distro"
 # ---------------------------------------------------------------------------
 Show-StepHeader 1 "Isolate WSL2 (Hide C:\) & Verify Rootless Podman" "Disabling [automount] and [interop] in /etc/wsl.conf guarantees prompt-injected code inside Linux can never read C:\Users or launch Windows .exe programs."
 
-$s1Out = ((& wsl.exe -d $Distro -- sh -c 'echo MNT_C=$(mountpoint -q /mnt/c 2>/dev/null && echo yes || echo no); echo SYSTEMD=$([ "$(ps -p 1 -o comm= 2>/dev/null)" = "systemd" ] && echo yes || echo no); echo PODMAN=$(command -v podman >/dev/null 2>&1 && podman info --format "{{.Host.Security.Rootless}}" 2>/dev/null || echo missing); echo ACL=$(command -v setfacl >/dev/null 2>&1 && echo yes || echo no)') -join "`n")
+$s1Out = ((& wsl.exe -d $Distro -- sh -c 'mountpoint -q /mnt/c && echo MNT_C=yes || echo MNT_C=no; p1=$(ps -p 1 -o comm=); case $p1 in systemd) echo SYSTEMD=yes;; *) echo SYSTEMD=no;; esac; command -v podman >/dev/null && echo PODMAN=$(podman info --format {{.Host.Security.Rootless}}) || echo PODMAN=missing; command -v setfacl >/dev/null && echo ACL=yes || echo ACL=no') -join "`n")
 Write-Host "  Current checks:`n$s1Out"
 
 if ($s1Out -match 'MNT_C=yes' -or $s1Out -match 'SYSTEMD=no' -or $s1Out -match 'PODMAN=missing' -or $s1Out -notmatch 'PODMAN=true') {
     Write-Host ""
     Write-Host "Action needed inside your Ubuntu WSL2 terminal (requires your Linux sudo password):" -ForegroundColor Yellow
-    Write-Host "  1. Check 'cat /etc/wsl.conf 2>/dev/null' first so [boot] is not duplicated."
+    Write-Host "  1. Check '[ -f /etc/wsl.conf ] && cat /etc/wsl.conf' first so [boot] is not duplicated."
     Write-Host "  2. Ensure /etc/wsl.conf sets: [boot] systemd=true, [automount] enabled=false, [interop] enabled=false & appendWindowsPath=false."
     Write-Host "  3. Run: sudo apt-get update && sudo apt-get install -y podman openssh-client acl"
     Write-Host "  4. Back in PowerShell, run: wsl --shutdown   (restarts WSL2 cleanly), then re-run .\setup-win11.ps1"
@@ -100,15 +100,20 @@ Show-StepHeader 3 "Stage Recipe Files & Build Image" "We stream the small recipe
 if (Confirm-Step "Copy recipe files to ~/agent-sandbox in $Distro and run check + build?") {
     if ($DryRun) {
         Write-Host "[DryRun] wsl -d $Distro -- mkdir -p ~/agent-sandbox"
-        Write-Host "[DryRun] cmd /c `"tar --exclude=keys --exclude=docs --exclude=.git -cf - -C `"$ScriptDir`" . | wsl -d $Distro -- tar -xf - -C ~/agent-sandbox`""
-        Write-Host "[DryRun] wsl -d $Distro -- bash -lc 'cd ~/agent-sandbox && sed -i \"s/\r$//\" *.sh proxy/*.sh && chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh && ./sandbox.sh check'"
+        Write-Host "[DryRun] Push-Location '$ScriptDir'; cmd /c 'tar --exclude=keys --exclude=docs --exclude=.git -cf - . | wsl -d $Distro -- tar -xf - -C ~/agent-sandbox'"
+        Write-Host "[DryRun] wsl -d $Distro -- bash -lc 'cd ~/agent-sandbox && for f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f `$f ] && tr -d \\015 < `$f > `$f.lf && mv `$f.lf `$f; done && chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh && ./sandbox.sh check'"
         if (-not $SkipBuild) { Write-Host "[DryRun] wsl -d $Distro -- bash -lc 'cd ~/agent-sandbox && ./sandbox.sh build'" }
     } else {
         & wsl.exe -d $Distro -- mkdir -p ~/agent-sandbox
         if ($LASTEXITCODE -ne 0) { throw "Failed to create ~/agent-sandbox in $Distro." }
-        & cmd /c "tar --exclude=keys --exclude=docs --exclude=.git -cf - -C `"$ScriptDir`" . | wsl -d $Distro -- tar -xf - -C ~/agent-sandbox"
+        Push-Location -LiteralPath $ScriptDir
+        try {
+            & cmd /c "tar --exclude=keys --exclude=docs --exclude=.git -cf - . | wsl -d $Distro -- tar -xf - -C ~/agent-sandbox"
+        } finally {
+            Pop-Location
+        }
         if ($LASTEXITCODE -ne 0) { throw "tar staging into $Distro failed (exit $LASTEXITCODE)." }
-        & wsl.exe -d $Distro -- bash -lc 'cd ~/agent-sandbox && sed -i "s/\r$//" *.sh proxy/*.sh && chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh && ./sandbox.sh check'
+        & wsl.exe -d $Distro -- bash -lc 'cd ~/agent-sandbox && for f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f $f ] && tr -d \\015 < $f > $f.lf && mv $f.lf $f; done && chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh && ./sandbox.sh check'
         if ($LASTEXITCODE -ne 0) { throw "./sandbox.sh check reported failures." }
         if (-not $SkipBuild) {
             Write-Host "  Building Ubuntu 26.04 container image (first run downloads ~1-2 GB and takes 3-8 minutes)..." -ForegroundColor Cyan
@@ -141,9 +146,12 @@ if (Confirm-Step "Configure Windows SSH key ($keyPath), Podman secret, and ~/.ss
             Write-Host "  [OK] Existing SSH keypair preserved: $keyPath"
         }
 
-        & wsl.exe -d $Distro -- podman secret rm wsl2_podman_box_pubkey 2>$null | Out-Null
-        $cleanPub = ((Get-Content -LiteralPath $pubPath -Raw).Replace("`r", ""))
-        $cleanPub | & wsl.exe -d $Distro -- podman secret create wsl2_podman_box_pubkey -
+        & wsl.exe -d $Distro -- podman secret exists wsl2_podman_box_pubkey 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            & wsl.exe -d $Distro -- podman secret rm wsl2_podman_box_pubkey | Out-Null
+        }
+        $pubContent = Get-Content -LiteralPath $pubPath -Raw
+        $pubContent | & wsl.exe -d $Distro -- sh -c 'tr -d \\015 | podman secret create wsl2_podman_box_pubkey -'
         if ($LASTEXITCODE -ne 0) { throw "Failed to register Podman secret wsl2_podman_box_pubkey." }
 
         if (-not (Test-Path -LiteralPath $cfgPath)) { New-Item -ItemType File -Path $cfgPath | Out-Null }

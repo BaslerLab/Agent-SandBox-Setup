@@ -517,7 +517,7 @@
       <div class="card-box amber">
         <h4>Honest Downsides to Know Upfront</h4>
         <ul>
-          <li><strong>~15-Minute One-Time Setup:</strong> Requires disabling <code>[automount]</code> in WSL2, building the ~2.5 GB Linux image once (3–8 min), and registering one Windows SSH key.</li>
+          <li><strong>~15-Minute One-Time Setup:</strong> Requires disabling <code>[automount]</code> in WSL2, building the ~1–2 GB Linux image once (3–8 min), and registering one Windows SSH key.</li>
           <li><strong>Shared WSL2 Linux Kernel:</strong> All containers inside WSL2 share one Linux kernel (still isolated from Windows via WSL2's Hyper-V VM; escalate to a dedicated VM for untrusted kernel exploits).</li>
           <li><strong>Manual Start After Reboots:</strong> Keep one Ubuntu WSL2 window open (or enable <code>loginctl enable-linger</code>) and run <code>./sandbox.sh start</code> after Windows reboots.</li>
         </ul>
@@ -5020,7 +5020,7 @@ z
     </div>
     <p>Install Ubuntu WSL2 once if missing (Admin PowerShell: <code>wsl --install -d Ubuntu</code>), then run inside <strong>Ubuntu WSL2</strong> followed by <strong>Windows PowerShell</strong>:</p>
     <div class="code-wrap"><div class="code-bar"><span>bash</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code># [Ubuntu WSL2] Check existing wsl.conf first (avoid duplicate [boot] header!), then disable C:\ automount + interop and install Podman + acl
-cat /etc/wsl.conf 2&gt;/dev/null || true
+[ -f /etc/wsl.conf ] &amp;&amp; cat /etc/wsl.conf || echo &quot;(No /etc/wsl.conf yet - safe to create)&quot;
 sudo tee -a /etc/wsl.conf &lt;&lt;&#x27;EOF&#x27;
 
 [boot]
@@ -5036,7 +5036,8 @@ EOF
 sudo apt-get update &amp;&amp; sudo apt-get install -y podman openssh-client acl</code></pre></div>
     <div class="code-wrap"><div class="code-bar"><span>powershell</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code># [Windows PowerShell] Restart WSL2 once, confirm /mnt/c is gone &amp; rootless Podman active
 wsl --shutdown
-wsl -d Ubuntu -- ls /mnt
+wsl -d Ubuntu -- mountpoint /mnt/c
+wsl -d Ubuntu -- ls -A /mnt/c
 wsl -d Ubuntu -- podman info --format &#x27;rootless={{.Host.Security.Rootless}}&#x27;</code></pre></div>
   </div>
 
@@ -5048,8 +5049,8 @@ wsl -d Ubuntu -- podman info --format &#x27;rootless={{.Host.Security.Rootless}}
     </div>
     <p>Skip this step if your PC has no NVIDIA GPU (<code>USE_GPU=auto</code> falls back to CPU-only automatically). On RTX PCs, keep the standard NVIDIA Windows driver installed and generate <code>/etc/cdi/nvidia.yaml</code> once in <strong>Ubuntu WSL2</strong>:</p>
     <div class="code-wrap"><div class="code-bar"><span>bash</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code># [Ubuntu WSL2 — SKIP if no NVIDIA GPU; USE_GPU=auto falls back to CPU-only]
-curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | sudo gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
-curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list | sed &#x27;s#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g&#x27; | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list &gt;/dev/null
+curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | sudo gpg --dearmor --yes -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list | sed &#x27;s#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g&#x27; | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list
 sudo apt-get update &amp;&amp; sudo apt-get install -y nvidia-container-toolkit
 sudo mkdir -p /etc/cdi &amp;&amp; sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml &amp;&amp; sudo chmod 644 /etc/cdi/nvidia.yaml</code></pre></div>
   </div>
@@ -5079,11 +5080,11 @@ chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh
       <span class="qs-term ps">Windows PowerShell</span>
     </div>
     <p>The private key stays strictly on Windows <code>C:\</code>; only clean-LF <code>.pub</code> enters Podman via <code>podman secret</code>, with <code>ForwardAgent no</code> protecting personal keys:</p>
-    <div class="code-wrap"><div class="code-bar"><span>powershell</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code># [Windows PowerShell] Generate key (private key stays on Windows!) &amp; pipe ONLY clean-LF .pub to Podman
+    <div class="code-wrap"><div class="code-bar"><span>powershell</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code># [Windows PowerShell] Generate key (private key stays on Windows!) &amp; register ONLY clean-LF .pub in Podman
 mkdir &quot;$HOME\.ssh&quot; -Force | Out-Null
 ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\wsl2_podman_box_ed25519&quot; -C &quot;WSL2-Podman-Box&quot;
-wsl.exe -d Ubuntu -- podman secret rm wsl2_podman_box_pubkey 2&gt;$null
-(Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw).Replace(&quot;`r&quot;,&quot;&quot;) | wsl.exe -d Ubuntu -- podman secret create wsl2_podman_box_pubkey -
+wsl.exe -d Ubuntu -- podman secret ls   # Run &#x27;podman secret rm wsl2_podman_box_pubkey&#x27; first only if replacing an existing key
+Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d Ubuntu -- sh -c &#x27;tr -d \\015 | podman secret create wsl2_podman_box_pubkey -&#x27;
 
 @&quot;
 
@@ -5114,49 +5115,9 @@ ssh WSL2-Podman-Box &quot;id &amp;&amp; hostname &amp;&amp; (nvidia-smi || echo 
 # Keep 1 Ubuntu WSL2 window open (or run `sudo loginctl enable-linger $USER` once) so WSL2 doesn&#x27;t idle-stop after 8s.</code></pre></div>
   </div>
 
-  <div class="wiz-box" id="setup-wizard">
-    <h3>Need Path B, Hardened Level 2/3, Proxy Profiles, or <code>bwrap</code>? (4 Clicks &rarr; Command)</h3>
-    <div class="wiz-row">
-      <span class="wiz-label">1. Host Path:</span>
-      <div class="wiz-pills" data-group="path">
-        <button type="button" class="wiz-pill active" data-val="wsl2" onclick="setWiz('path','wsl2',this)">Path A: Ubuntu WSL2 (Recommended)</button>
-        <button type="button" class="wiz-pill" data-val="win11" onclick="setWiz('path','win11',this)">Path B: Win11 Podman Desktop</button>
-        <button type="button" class="wiz-pill" data-val="bwrap" onclick="setWiz('path','bwrap',this)">2-Min CLI Only (bwrap)</button>
-      </div>
-    </div>
-    <div class="wiz-row">
-      <span class="wiz-label">2. Hardware:</span>
-      <div class="wiz-pills" data-group="gpu">
-        <button type="button" class="wiz-pill active" data-val="auto" onclick="setWiz('gpu','auto',this)">Auto-Detect GPU</button>
-        <button type="button" class="wiz-pill" data-val="on" onclick="setWiz('gpu','on',this)">Require NVIDIA RTX GPU</button>
-        <button type="button" class="wiz-pill" data-val="off" onclick="setWiz('gpu','off',this)">CPU-Only</button>
-      </div>
-    </div>
-    <div class="wiz-row">
-      <span class="wiz-label">3. Security Level:</span>
-      <div class="wiz-pills" data-group="level">
-        <button type="button" class="wiz-pill active" data-val="l1" onclick="setWiz('level','l1',this)">Level 1 Standard (sudo in box)</button>
-        <button type="button" class="wiz-pill" data-val="l2" onclick="setWiz('level','l2',this)">Level 2 Hardened (ro rootfs)</button>
-        <button type="button" class="wiz-pill" data-val="l3" onclick="setWiz('level','l3',this)">Level 3 Air-Gapped (--network none)</button>
-      </div>
-    </div>
-    <div class="wiz-row">
-      <span class="wiz-label">4. Network &amp; UI:</span>
-      <div class="wiz-pills" data-group="mode">
-        <button type="button" class="wiz-pill active" data-val="gui" onclick="setWiz('mode','gui',this)">Direct Net + Desktop GUI (SSH)</button>
-        <button type="button" class="wiz-pill" data-val="proxy" onclick="setWiz('mode','proxy',this)">Squid Allowlist (core,bio,ml,agents)</button>
-        <button type="button" class="wiz-pill" data-val="cli" onclick="setWiz('mode','cli',this)">CLI-Only (tmux)</button>
-      </div>
-    </div>
-    <div class="wiz-summary" id="wiz-summary-text">Recommended Golden Path: Ubuntu WSL2 + Level 1 + Auto-GPU + Direct Net + Antigravity/Claude Desktop Remote-SSH.</div>
-    <div class="code-wrap">
-      <div class="code-bar"><span id="wiz-lang">bash (Ubuntu WSL2)</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div>
-      <pre><code id="wiz-cmd">cd ~/agent-sandbox
-./sandbox.sh check
-./sandbox.sh build
-./sandbox.sh start && ./sandbox.sh audit
-# Connect Desktop App Remote-SSH to: WSL2-Podman-Box -> /home/agent/workspace</code></pre>
-    </div>
+  <div class="callout ok" id="setup-wizard">
+    <h3>Want Tailored Step-by-Step Commands Instead of Reading All 16 Sections?</h3>
+    <p>Open the dedicated <a href="index.html"><strong>Interactive Setup Wizard (<code>index.html</code>)</strong></a>! It asks 6 quick questions (Setup Style, Path A/B/bwrap, GPU, WSL2 state, Security Level/Proxy, IDE), defaults to <strong>transparent raw <code>podman</code> commands with real outputs</strong> (or switches cleanly to helper scripts, AI prompt, or <code>setup-win11.ps1</code>), and links directly back into sections of this Reference Guide.</p>
   </div>
 </section>
 
@@ -19727,7 +19688,7 @@ z
   <p><strong>Complete 4-step walkthrough: Add a second isolated project (<code>proj-vision</code> on port <code>2224</code>) reusing <code>localhost/agent-sandbox:latest</code> (0 extra OS disk space), while keeping its volume, SSH keypair, Podman secret, <code>known_hosts</code>, and optional I/O dropbox completely separate from your main container (port <code>2222</code>):</strong></p>
   <div class="code-wrap"><div class="code-bar"><span>bash</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code># Step 1 (Windows PowerShell): Generate a dedicated SSH key &amp; register a separate Podman secret
 ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\proj_vision_ed25519&quot; -C &quot;proj-vision&quot;
-Get-Content &quot;$HOME\.ssh\proj_vision_ed25519.pub&quot; -Raw | wsl.exe -d Ubuntu -- podman secret create proj_vision_pubkey -
+Get-Content &quot;$HOME\.ssh\proj_vision_ed25519.pub&quot; -Raw | wsl.exe -d Ubuntu -- sh -c &#x27;tr -d \\015 | podman secret create proj_vision_pubkey -&#x27;
 
 # Step 2 (Windows PowerShell): Add `Host proj-vision` (Port 2224, isolated key &amp; known_hosts)
 @&quot;
@@ -29537,11 +29498,34 @@ z
     <h3>Step A1 — Install WSL2, Disable <code>C:\</code> Automount &amp; Interop, Verify Rootless Podman</h3>
     <p>In <strong>Windows PowerShell (Administrator)</strong> once to install WSL2 Ubuntu:</p>
     <div class="code-wrap"><div class="code-bar"><span>powershell</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code>wsl --install -d Ubuntu</code></pre></div>
+    <details class="deep">
+      <summary>WSL2 not enabled on this Windows 11 PC yet? (Manual feature enablement, BIOS virtualization &amp; WSL1 upgrade)</summary>
+      <div class="deep-body">
+        <ul>
+          <li><strong>Check virtualization:</strong> Open <em>Task Manager &rarr; Performance &rarr; CPU</em> and confirm <em>Virtualization: Enabled</em>. Error <code>0x80370102</code> means <strong>Intel VT-x</strong> or <strong>AMD-V</strong> is disabled in BIOS/UEFI.</li>
+          <li><strong>Managed PC:</strong> If you lack Admin rights, ask IT once to enable <em>Windows Subsystem for Linux</em> and <em>Virtual Machine Platform</em>.</li>
+        </ul>
+        <div class="code-wrap"><div class="code-bar"><span>powershell</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code># Only if WSL2 features are disabled or `wsl --install` fails (PowerShell as Administrator):
+dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+
+# After rebooting Windows:
+wsl --set-default-version 2
+wsl --update
+wsl --install -d Ubuntu
+
+# If an existing distro shows VERSION 1 in `wsl -l -v`:
+wsl --set-version Ubuntu 2</code></pre></div>
+      </div>
+    </details>
     <p>Inside your new <strong>Ubuntu WSL2</strong> terminal, disable Windows drive mounting (<code>/mnt/c</code>) and Windows <code>.exe</code> interop, and install Podman + OpenSSH client:</p>
-    <div class="code-wrap"><div class="code-bar"><span>bash</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code># Inspect first! If [automount] or [interop] sections already exist, edit them instead of duplicating headers.
-cat /etc/wsl.conf 2&gt;/dev/null || true
+    <div class="code-wrap"><div class="code-bar"><span>bash</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code># Inspect first! If [boot], [automount] or [interop] sections already exist, edit them instead of duplicating headers.
+[ -f /etc/wsl.conf ] &amp;&amp; cat /etc/wsl.conf || echo &quot;(No /etc/wsl.conf yet - safe to create)&quot;
 
 sudo tee -a /etc/wsl.conf &lt;&lt;&#x27;EOF&#x27;
+
+[boot]
+systemd = true
 
 [automount]
 enabled = false
@@ -29554,7 +29538,8 @@ EOF
 sudo apt-get update &amp;&amp; sudo apt-get install -y podman openssh-client acl</code></pre></div>
     <p>Restart WSL2 from <strong>Windows PowerShell</strong> so <code>/etc/wsl.conf</code> takes effect, then verify in Ubuntu WSL2 that <code>/mnt/c</code> is gone and Podman is rootless:</p>
     <div class="code-wrap"><div class="code-bar"><span>powershell</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code>wsl --shutdown</code></pre></div>
-    <div class="code-wrap"><div class="code-bar"><span>bash</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code>ls /mnt    # Should NOT list &#x27;c&#x27;
+    <div class="code-wrap"><div class="code-bar"><span>bash</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code>mountpoint /mnt/c   # Must say: /mnt/c is not a mountpoint (empty stub dirs in /mnt are harmless)
+ls -A /mnt/c        # Must print nothing
 podman --version
 podman info --format &#x27;rootless={{.Host.Security.Rootless}} networkBackend={{.Host.NetworkBackend}} cgroupVersion={{.Host.CgroupsVersion}}&#x27;
 # Expected: rootless=true networkBackend=netavark cgroupVersion=v2</code></pre></div>
@@ -29568,10 +29553,10 @@ podman info --format &#x27;rootless={{.Host.Security.Rootless}} networkBackend={
     <div class="code-wrap"><div class="code-bar"><span>bash</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code>nvidia-smi &amp;&amp; ls -l /dev/dxg
 # If /etc/cdi/nvidia.yaml does not exist yet:
 curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | \
-  sudo gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+  sudo gpg --dearmor --yes -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
 curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list | \
   sed &#x27;s#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g&#x27; | \
-  sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list &gt;/dev/null
+  sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list
 sudo apt-get update &amp;&amp; sudo apt-get install -y nvidia-container-toolkit
 sudo mkdir -p /etc/cdi
 sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml
@@ -29598,9 +29583,9 @@ podman build -t agent-sandbox:latest .</code></pre></div>
 #    Press Enter twice for an empty passphrase, or enter a passphrase of your choice.
 ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\wsl2_podman_box_ed25519&quot; -C &quot;WSL2-Podman-Box&quot;
 
-# 2. Pipe ONLY the public key with clean LF endings into Podman as a secret (replace &#x27;Ubuntu&#x27; if your `wsl -l` name differs)
-wsl.exe -d Ubuntu -- podman secret rm wsl2_podman_box_pubkey 2&gt;$null
-(Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw).Replace(&quot;`r&quot;,&quot;&quot;) | wsl.exe -d Ubuntu -- podman secret create wsl2_podman_box_pubkey -
+# 2. Store ONLY the public key with clean LF endings (stripped on Linux side) into Podman as a secret (replace &#x27;Ubuntu&#x27; if your `wsl -l` name differs)
+wsl.exe -d Ubuntu -- podman secret ls   # Run &#x27;podman secret rm wsl2_podman_box_pubkey&#x27; first only if replacing an existing key
+Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d Ubuntu -- sh -c &#x27;tr -d \\015 | podman secret create wsl2_podman_box_pubkey -&#x27;
 
 # 3. Add WSL2-Podman-Box to C:\Users\&lt;YOU&gt;\.ssh\config (ForwardAgent no protects personal SSH keys!)
 @&quot;
@@ -29680,7 +29665,7 @@ exit</code></pre></div>
     <p>Restart the VM from PowerShell and confirm <code>/mnt/c</code> is gone:</p>
     <div class="code-wrap"><div class="code-bar"><span>powershell</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code>podman machine stop agent-vm
 podman machine start agent-vm
-podman machine ssh agent-vm &quot;ls -la /mnt&quot;   # No &#x27;c&#x27; directory</code></pre></div>
+podman machine ssh agent-vm &quot;mountpoint /mnt/c; ls -A /mnt/c&quot;   # Expect &#x27;not a mountpoint&#x27; &amp; empty output</code></pre></div>
 
     <h3>Step B2 — Enable NVIDIA GPU Support Inside the Podman VM (Skip if CPU-only)</h3>
     <div class="code-wrap"><div class="code-bar"><span>powershell</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code>podman machine ssh agent-vm</code></pre></div>
@@ -29705,9 +29690,9 @@ podman build -t agent-sandbox:latest .</code></pre></div>
     <h3>Step B4 — Dedicated SSH Key, Podman Secret &amp; Windows SSH Config</h3>
     <div class="code-wrap"><div class="code-bar"><span>powershell</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code>mkdir &quot;$HOME\.ssh&quot; -Force | Out-Null
 ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\win11_podman_box_ed25519&quot; -C &quot;Win11-Podman-Box&quot;
-# 2. Store ONLY the public key with clean LF endings as a Podman secret (no -v mount needed!)
-podman secret rm win11_podman_box_pubkey 2&gt;$null
-(Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw).Replace(&quot;`r&quot;,&quot;&quot;) | podman secret create win11_podman_box_pubkey -
+# 2. Store ONLY the public key with clean LF endings (stripped on Linux side) as a Podman secret (no -v mount needed!)
+podman secret ls   # Run &#x27;podman secret rm win11_podman_box_pubkey&#x27; first only if replacing an existing key
+Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw | podman machine ssh -- &#x27;tr -d \\015 | podman secret create win11_podman_box_pubkey -&#x27;
 
 @&quot;
 
@@ -29857,9 +29842,8 @@ podman run -d \
 IO_DIR=~/sandbox-io ./sandbox.sh reset
 
 # Symlink-safe copy of outputs out to your host folder (skips symlinks via O_NOFOLLOW):
-IO_DIR=~/sandbox-io ./sandbox.sh export ~/safe-results
-
-# 4. Windows PowerShell: clear old host key once &amp; verify `:ro` input vs `:rw` output
+IO_DIR=~/sandbox-io ./sandbox.sh export ~/safe-results</code></pre></div>
+      <div class="code-wrap"><div class="code-bar"><span>powershell</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code># 4. Windows PowerShell: clear old host key once &amp; verify `:ro` input vs `:rw` output
 Remove-Item &quot;$HOME\.ssh\known_hosts_wsl2_podman_box&quot; -ErrorAction SilentlyContinue
 ssh WSL2-Podman-Box &quot;touch ~/input/blocked.txt; echo ok &gt; ~/output/test.txt &amp;&amp; cat ~/output/test.txt&quot;
 # Expected: `Read-only file system` on ~/input, and `ok` visible immediately in Windows `Z:\output\test.txt`!</code></pre></div>
@@ -33889,7 +33873,7 @@ cd ~/workspace &amp;&amp; opencode
         <div class="code-wrap"><div class="code-bar"><span>bash</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code>ssh WSL2-Podman-Box
 tmux new -s agy
 cd ~/workspace &amp;&amp; agy
-# After laptop sleep / disconnect: ssh WSL2-Podman-Box &quot;tmux attach -t agy&quot; </code></pre></div>
+# After laptop sleep / disconnect: ssh -t WSL2-Podman-Box &quot;tmux attach -t agy&quot; </code></pre></div>
         <p><small>Always start long jobs inside <code>tmux</code> so dropping Wi-Fi or closing PowerShell never interrupts the agent.</small></p>
       </div>
     </div>
@@ -42297,7 +42281,8 @@ flowchart LR
 
 ### Choose How You Want to Set Up
 
-- **Option A — Guided Interactive Script *(Easiest)*:** Prints *why* each security boundary matters, asks `[Y/n]`, and automates staging, SSH keys, and launch cleanly (supports `-DryRun`):
+- **Interactive Setup Wizard (Web UI — Transparent Step-by-Step Default):** Open [`docs/index.html`](docs/index.html) (or live at **https://baslerlab.github.io/Agent-SandBox-Setup/**) to answer a few questions and get exact, non-black-box `podman` commands for your setup.
+- **Option A — Guided Interactive Script *(PowerShell)*:** Prints *why* each security boundary matters, asks `[Y/n]`, and automates staging, SSH keys, and launch cleanly (supports `-DryRun`):
   ```powershell
   powershell -ExecutionPolicy Bypass -File .\setup-win11.ps1
   ```
@@ -42314,10 +42299,30 @@ flowchart LR
 
 ## Manual 5 Steps to a Working Sandbox (~15 min)
 
-### 1. Disable `C:\` Mounts &amp; Install Podman in Ubuntu WSL2
-Inside **Ubuntu WSL2** (install once in Admin PowerShell via `wsl --install -d Ubuntu` if missing; check `cat /etc/wsl.conf 2&gt;/dev/null` first so you edit rather than duplicate an existing `[boot]` header):
+### 1. Enable WSL2 (if needed), Disable `C:\` Mounts &amp; Install Podman in Ubuntu WSL2
+&lt;details&gt;
+&lt;summary&gt;WSL2 not enabled on your Windows 11 PC yet? (Expand for 1-minute enablement &amp;amp; common blockers)&lt;/summary&gt;
+
+1. **Standard way:** Open **Windows PowerShell (Run as Administrator)** and run `wsl --install -d Ubuntu`, reboot if asked, and create your Linux username/password.
+2. **If `wsl --install` fails because Windows features are disabled:** Run both in **Admin PowerShell**, reboot Windows, then finish setup:
+   ```powershell
+   dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+   dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+   # Reboot Windows, then in Admin PowerShell:
+   wsl --set-default-version 2
+   wsl --update
+   wsl --install -d Ubuntu
+   ```
+3. **Common blockers:**
+   - Error `0x80370102`: Enable **Intel VT-x / AMD-V (SVM)** virtualization in BIOS/UEFI (check *Task Manager → Performance → CPU → Virtualization: Enabled*).
+   - Managed/university PC without Admin rights: Ask IT once to enable *Windows Subsystem for Linux* and *Virtual Machine Platform*.
+   - `wsl -l -v` shows **VERSION 1**: Run `wsl --update`, then `wsl --set-version Ubuntu 2`.
+
+&lt;/details&gt;
+
+Inside **Ubuntu WSL2** (after installing `Ubuntu` above; inspect `/etc/wsl.conf` first so you edit rather than duplicate an existing `[boot]` header):
 ```bash
-cat /etc/wsl.conf 2&gt;/dev/null || true
+[ -f /etc/wsl.conf ] &amp;&amp; cat /etc/wsl.conf || echo &quot;(No /etc/wsl.conf yet - safe to create)&quot;
 sudo tee -a /etc/wsl.conf &lt;&lt;&#x27;EOF&#x27;
 
 [boot]
@@ -42332,18 +42337,19 @@ appendWindowsPath = false
 EOF
 sudo apt-get update &amp;&amp; sudo apt-get install -y podman openssh-client acl
 ```
-Restart WSL2 once from **Windows PowerShell**, then verify `/mnt/c` is gone and rootless Podman is active:
+Restart WSL2 once from **Windows PowerShell**, then verify `/mnt/c` is actually unmounted (empty `c/d` folder stubs may still show in `ls /mnt`, so `mountpoint` + `ls -A` is the conclusive check) and rootless Podman is active:
 ```powershell
 wsl --shutdown
-wsl -d Ubuntu -- ls /mnt
+wsl -d Ubuntu -- mountpoint /mnt/c
+wsl -d Ubuntu -- ls -A /mnt/c
 wsl -d Ubuntu -- podman info --format &#x27;rootless={{.Host.Security.Rootless}}&#x27;
 ```
 
 ### 2. Enable NVIDIA GPU CDI *(Skip if no NVIDIA GPU — `USE_GPU=auto` falls back to CPU-only automatically)*
 Install the standard NVIDIA Windows driver on Windows 11, then once inside **Ubuntu WSL2**:
 ```bash
-curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | sudo gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
-curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list | sed &#x27;s#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g&#x27; | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list &gt;/dev/null
+curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | sudo gpg --dearmor --yes -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list | sed &#x27;s#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g&#x27; | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list
 sudo apt-get update &amp;&amp; sudo apt-get install -y nvidia-container-toolkit
 sudo mkdir -p /etc/cdi &amp;&amp; sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml &amp;&amp; sudo chmod 644 /etc/cdi/nvidia.yaml
 ```
@@ -42368,8 +42374,9 @@ From **Windows PowerShell**:
 ```powershell
 mkdir &quot;$HOME\.ssh&quot; -Force | Out-Null
 ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\wsl2_podman_box_ed25519&quot; -C &quot;WSL2-Podman-Box&quot;
-wsl.exe -d Ubuntu -- podman secret rm wsl2_podman_box_pubkey 2&gt;$null
-(Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw).Replace(&quot;`r&quot;,&quot;&quot;) | wsl.exe -d Ubuntu -- podman secret create wsl2_podman_box_pubkey -
+wsl.exe -d Ubuntu -- podman secret ls
+# If replacing an old secret, run first: wsl.exe -d Ubuntu -- podman secret rm wsl2_podman_box_pubkey
+Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d Ubuntu -- sh -c &#x27;tr -d \\015 | podman secret create wsl2_podman_box_pubkey -&#x27;
 
 @&quot;
 
@@ -42388,7 +42395,7 @@ Host WSL2-Podman-Box
 ### 5. Launch, Audit &amp; Connect Your Desktop App
 Inside **Ubuntu WSL2**: `./sandbox.sh start &amp;&amp; ./sandbox.sh audit`  
 From **Windows PowerShell**: `ssh WSL2-Podman-Box &quot;id &amp;&amp; hostname &amp;&amp; (nvidia-smi || echo CPU-only)&quot;`  
-Then open **Antigravity Desktop** (`Ctrl+Shift+P` → **Connect to SSH Host...** → **`WSL2-Podman-Box`** → `/home/agent/workspace`) or **Claude Desktop** (**Code → SSH → `WSL2-Podman-Box`**).  
+Then open **Antigravity Desktop** (`Ctrl+Shift+P` → **Connect to SSH Host...** → **`WSL2-Podman-Box`** → `/home/agent/workspace`) or **Claude Desktop** (**Code → SSH → `WSL2-Podman-Box`**), and ask the new chat inside the sandbox to run `id &amp;&amp; hostname &amp;&amp; mountpoint /mnt/c` to confirm isolation.  
 *(Tip: keep one Ubuntu WSL2 window open or run `sudo loginctl enable-linger $USER` so Windows doesn&#x27;t idle-stop WSL2 after 8s.)*
 
 ---
@@ -42570,8 +42577,9 @@ Prefer managing containers from Windows PowerShell &amp; **Podman Desktop UI** (
    podman system connection default agent-vm
    podman machine ssh agent-vm
    # Inside VM: append [automount]\nenabled = false and [interop]\nenabled = false\nappendWindowsPath = false to /etc/wsl.conf (preserving existing lines!), then:
-   podman machine stop agent-vm &amp;&amp; podman machine start agent-vm
-   podman machine ssh agent-vm &quot;ls -la /mnt&quot;        # Must show no &#x27;c&#x27;
+   podman machine stop agent-vm
+   podman machine start agent-vm
+   podman machine ssh agent-vm &quot;mountpoint /mnt/c; ls -A /mnt/c&quot;   # Expect &#x27;not a mountpoint&#x27; &amp; empty output
    ```
 2. **Optional GPU CDI inside Podman VM (Fedora-based):** Install `nvidia-container-toolkit` (`dnf install -y nvidia-container-toolkit`) and run `sudo mkdir -p /etc/cdi &amp;&amp; sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml &amp;&amp; sudo chmod 644 /etc/cdi/nvidia.yaml`.
 3. **Allow local script once &amp; build:**
@@ -42580,11 +42588,11 @@ Prefer managing containers from Windows PowerShell &amp; **Podman Desktop UI** (
    .\sandbox.ps1 check
    .\sandbox.ps1 build
    ```
-4. **Windows SSH key + secret (clean LF, omit `-N &#x27;&quot;&quot;&#x27;`):**
+4. **Windows SSH key + secret (clean LF stripped on Linux side, omit `-N &#x27;&quot;&quot;&#x27;`):**
    ```powershell
    ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\win11_podman_box_ed25519&quot; -C &quot;Win11-Podman-Box&quot;
-   podman secret rm win11_podman_box_pubkey 2&gt;$null
-   (Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw).Replace(&quot;`r&quot;,&quot;&quot;) | podman secret create win11_podman_box_pubkey -
+   podman secret ls   # Run &#x27;podman secret rm win11_podman_box_pubkey&#x27; first only if replacing an existing key
+   Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw | podman machine ssh -- &#x27;tr -d \\015 | podman secret create win11_podman_box_pubkey -&#x27;
    # Add Host Win11-Podman-Box (HostName 127.0.0.1, Port 2223, User agent, ForwardAgent no, UserKnownHostsFile ~/.ssh/known_hosts_win11_podman_box) to $HOME\.ssh\config
    ```
 5. **Launch, switch modes, audit &amp; export safely:**
@@ -42676,7 +42684,7 @@ Record these facts silently:
 - **GPU status:** Both `sandbox.sh` (`USE_GPU=auto`) and `sandbox.ps1` (`-Gpu auto`) now auto-detect `/etc/cdi/nvidia.yaml` and fall back cleanly to CPU-only if absent. Still record whether `nvidia-smi` succeeds so you know whether to run GPU CDI setup in Gate 3.
 - **PowerShell script policy (if using Path B `sandbox.ps1`):** If `Get-ExecutionPolicy` for `CurrentUser` and `LocalMachine` is `Undefined`/`Restricted`, run Path B commands with `powershell -ExecutionPolicy Bypass -File .\sandbox.ps1 ...` (or ask the user to run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once).
 
-Before modifying anything, ask the user these **3 quick questions**:
+Before modifying anything, confirm or ask the user these **3 quick questions** *(unless the user already specified them in their prompt)*:
 1. **Desktop GUI or CLI-Only?**
    - *Default (Recommended):* Rootless Podman container (works with **Antigravity Desktop**, **Claude Desktop**, **OpenCode Desktop**, plus CLI in `tmux`).
    - *Quick CLI-only option (2 minutes, no container build, Ubuntu WSL2):* `bwrap-sandbox.sh`.
@@ -42695,13 +42703,21 @@ If the user chose **Quick CLI-only `bwrap`**, pause the Podman path and walk the
 Run each gate **in order**, checking whether it is already done before asking the user to act.
 
 ### Gate 1: WSL2 Ubuntu Installed (if Path A and Ubuntu missing)
-- Inspect `wsl -l -v` output and set `&lt;DISTRO&gt;` to the user&#x27;s installed Ubuntu distribution name (typically `Ubuntu` or `Ubuntu-24.04` — use `&lt;DISTRO&gt;` in all `wsl -d &lt;DISTRO&gt;` commands below).
+- Inspect `wsl -l -v` output and set `&lt;DISTRO&gt;` to the user&#x27;s installed Ubuntu distribution name (typically `Ubuntu` or `Ubuntu-26.04` — use `&lt;DISTRO&gt;` in all `wsl -d &lt;DISTRO&gt;` commands below).
 - If `wsl -l -v` does **not** show an Ubuntu distro (or WSL2 is missing):
   - **Human Action Required:** Ask the user to open **Windows PowerShell (Run as Administrator)**, approve the UAC prompt, run:
     ```powershell
     wsl --install -d Ubuntu
     ```
     reboot Windows if requested, and finish creating their Ubuntu Linux username/password in the Ubuntu window that opens. Stop and wait until the user confirms Ubuntu opens cleanly.
+  - **If WSL2 is not enabled or `wsl --install` fails:**
+    - Have the user run `systeminfo | findstr /i &quot;Virtualization Hyper-V&quot;` (or check Task Manager → Performance → CPU for *Virtualization: Enabled*). If error `0x80370102` appears, tell them to enable **Intel VT-x / AMD-V** in BIOS/UEFI.
+    - If Windows features are disabled, give them these Admin PowerShell commands, ask them to **reboot Windows**, then run `wsl --set-default-version 2`, `wsl --update`, and `wsl --install -d Ubuntu`:
+      ```powershell
+      dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+      dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+      ```
+    - If they lack local Administrator rights (managed work/university PC), tell them IT must enable *Windows Subsystem for Linux* and *Virtual Machine Platform* once. If `wsl -l -v` shows Version `1`, instruct them to run `wsl --update` then `wsl --set-version &lt;DISTRO&gt; 2`.
 
 ### Gate 2: Ensure `systemd=true`, Disable `C:\` Automount &amp; Interop + Install Rootless Podman
 - **Path A (Ubuntu WSL2):**
@@ -42709,12 +42725,13 @@ Run each gate **in order**, checking whether it is already done before asking th
      ```powershell
      wsl -d &lt;DISTRO&gt; -- cat /etc/wsl.conf
      wsl -d &lt;DISTRO&gt; -- ps -p 1 -o comm=
-     wsl -d &lt;DISTRO&gt; -- ls -la /mnt
+     wsl -d &lt;DISTRO&gt; -- mountpoint /mnt/c
+     wsl -d &lt;DISTRO&gt; -- ls -A /mnt/c
      wsl -d &lt;DISTRO&gt; -- podman info --format &#x27;rootless={{.Host.Security.Rootless}}&#x27;
      ```
   2. If `/mnt/c` still exists, `PID 1` is not `systemd`, or `podman` is missing, give the user this exact block to paste into their **Ubuntu WSL2 terminal** (it needs their `sudo` password interactively):
      ```bash
-     cat /etc/wsl.conf 2&gt;/dev/null || true
+     [ -f /etc/wsl.conf ] &amp;&amp; cat /etc/wsl.conf || echo &quot;(No /etc/wsl.conf yet)&quot;
      # Include [boot] systemd=true if not already present (required for rootless Podman)
      sudo tee -a /etc/wsl.conf &lt;&lt;&#x27;EOF&#x27;
 
@@ -42738,13 +42755,14 @@ Run each gate **in order**, checking whether it is already done before asking th
   4. Wait a few seconds, then verify in **Windows PowerShell**:
      ```powershell
      wsl -d &lt;DISTRO&gt; -- ps -p 1 -o comm=
-     wsl -d &lt;DISTRO&gt; -- ls /mnt
+     wsl -d &lt;DISTRO&gt; -- mountpoint /mnt/c
+     wsl -d &lt;DISTRO&gt; -- ls -A /mnt/c
      wsl -d &lt;DISTRO&gt; -- podman info --format &#x27;rootless={{.Host.Security.Rootless}} networkBackend={{.Host.NetworkBackend}} cgroupVersion={{.Host.CgroupsVersion}}&#x27;
      ```
-     Confirm `PID 1` prints `systemd`, `/mnt` shows **no `c` directory**, and `rootless=true`.
+     Confirm `PID 1` prints `systemd`, `mountpoint /mnt/c` prints `/mnt/c is not a mountpoint` (`ls -A /mnt/c` empty — note empty stub directories in `ls /mnt` are harmless), and `rootless=true`.
 
 - **Path B (Windows 11 Podman Desktop):**
-  - Verify `podman machine inspect --format &quot;{{.Rootful}}&quot;` prints `false`. If creating a dedicated VM (`podman machine init --now agent-vm &amp;&amp; podman system connection default agent-vm`), pass `-MachineName agent-vm` (or let `sandbox.ps1` auto-detect it). Inside `podman machine ssh &lt;vm&gt;`, disable `[automount]` and `[interop]`, then restart the VM (`podman machine stop &lt;vm&gt; &amp;&amp; podman machine start &lt;vm&gt;`) and verify `/mnt/c` is absent.
+  - Verify `podman machine inspect --format &quot;{{.Rootful}}&quot;` prints `false`. If creating a dedicated VM (`podman machine init --now agent-vm`, then `podman system connection default agent-vm` on separate lines for PowerShell 5.1 compatibility), pass `-MachineName agent-vm` (or let `sandbox.ps1` auto-detect it). Inside `podman machine ssh &lt;vm&gt;`, disable `[automount]` and `[interop]`, then restart the VM (`podman machine stop &lt;vm&gt;` followed by `podman machine start &lt;vm&gt;`) and verify `mountpoint /mnt/c` reports `not a mountpoint`.
 
 ### Gate 3: NVIDIA GPU CDI Setup (ONLY if Phase 0 `nvidia-smi` succeeded)
 - If Phase 0 showed no NVIDIA GPU, **skip Gate 3 completely** and use `USE_GPU=0` / `-CpuOnly` from now on.
@@ -42780,9 +42798,9 @@ Run each gate **in order**, checking whether it is already done before asking th
 Run these checks in **Windows PowerShell** so duplicate keys/config entries never happen:
 1. Check if the dedicated private key already exists (`Test-Path &quot;$HOME\.ssh\wsl2_podman_box_ed25519&quot;` for Path A, or `win11_podman_box_ed25519` for Path B).
    - If missing, either ask the user to run `ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\wsl2_podman_box_ed25519&quot; -C &quot;WSL2-Podman-Box&quot;` (telling them they can press Enter twice for no passphrase or set one), or confirm before generating cleanly.
-2. Pipe **ONLY `.pub`** with clean LF endings to Podman secret:
-   - Path A: `wsl.exe -d &lt;DISTRO&gt; -- podman secret rm wsl2_podman_box_pubkey 2&gt;$null; (Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw).Replace(&quot;`r&quot;,&quot;&quot;) | wsl.exe -d &lt;DISTRO&gt; -- podman secret create wsl2_podman_box_pubkey -`
-   - Path B: `podman secret rm win11_podman_box_pubkey 2&gt;$null; (Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw).Replace(&quot;`r&quot;,&quot;&quot;) | podman secret create win11_podman_box_pubkey -`
+2. Pipe **ONLY `.pub`** with clean LF endings (stripped on the Linux side via `tr -d \\015` so PowerShell 5.1 never re-adds `\r\n`) to Podman secret (run `podman secret rm &lt;name&gt;` first only if replacing an existing secret):
+   - Path A: `Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d &lt;DISTRO&gt; -- sh -c &#x27;tr -d \\015 | podman secret create wsl2_podman_box_pubkey -&#x27;`
+   - Path B: `Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw | podman machine ssh -- &#x27;tr -d \\015 | podman secret create win11_podman_box_pubkey -&#x27;`
 3. **Check `~/.ssh/config` BEFORE appending** (`Select-String -Path &quot;$HOME\.ssh\config&quot; -Pattern &quot;Host WSL2-Podman-Box&quot;` — only append the `Host ...` block if absent, always ensuring `ForwardAgent no`, `IdentitiesOnly yes`, `UserKnownHostsFile ~/.ssh/known_hosts_...`, `StrictHostKeyChecking accept-new`).
 
 ### Gate 6: Launch Container &amp; Run Automated Security Verification
@@ -42869,13 +42887,13 @@ Write-Host &quot;Target WSL2 distro: $Distro&quot;
 # ---------------------------------------------------------------------------
 Show-StepHeader 1 &quot;Isolate WSL2 (Hide C:\) &amp; Verify Rootless Podman&quot; &quot;Disabling [automount] and [interop] in /etc/wsl.conf guarantees prompt-injected code inside Linux can never read C:\Users or launch Windows .exe programs.&quot;
 
-$s1Out = ((&amp; wsl.exe -d $Distro -- sh -c &#x27;echo MNT_C=$(mountpoint -q /mnt/c 2&gt;/dev/null &amp;&amp; echo yes || echo no); echo SYSTEMD=$([ &quot;$(ps -p 1 -o comm= 2&gt;/dev/null)&quot; = &quot;systemd&quot; ] &amp;&amp; echo yes || echo no); echo PODMAN=$(command -v podman &gt;/dev/null 2&gt;&amp;1 &amp;&amp; podman info --format &quot;{{.Host.Security.Rootless}}&quot; 2&gt;/dev/null || echo missing); echo ACL=$(command -v setfacl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; echo yes || echo no)&#x27;) -join &quot;`n&quot;)
+$s1Out = ((&amp; wsl.exe -d $Distro -- sh -c &#x27;mountpoint -q /mnt/c &amp;&amp; echo MNT_C=yes || echo MNT_C=no; p1=$(ps -p 1 -o comm=); case $p1 in systemd) echo SYSTEMD=yes;; *) echo SYSTEMD=no;; esac; command -v podman &gt;/dev/null &amp;&amp; echo PODMAN=$(podman info --format {{.Host.Security.Rootless}}) || echo PODMAN=missing; command -v setfacl &gt;/dev/null &amp;&amp; echo ACL=yes || echo ACL=no&#x27;) -join &quot;`n&quot;)
 Write-Host &quot;  Current checks:`n$s1Out&quot;
 
 if ($s1Out -match &#x27;MNT_C=yes&#x27; -or $s1Out -match &#x27;SYSTEMD=no&#x27; -or $s1Out -match &#x27;PODMAN=missing&#x27; -or $s1Out -notmatch &#x27;PODMAN=true&#x27;) {
     Write-Host &quot;&quot;
     Write-Host &quot;Action needed inside your Ubuntu WSL2 terminal (requires your Linux sudo password):&quot; -ForegroundColor Yellow
-    Write-Host &quot;  1. Check &#x27;cat /etc/wsl.conf 2&gt;/dev/null&#x27; first so [boot] is not duplicated.&quot;
+    Write-Host &quot;  1. Check &#x27;[ -f /etc/wsl.conf ] &amp;&amp; cat /etc/wsl.conf&#x27; first so [boot] is not duplicated.&quot;
     Write-Host &quot;  2. Ensure /etc/wsl.conf sets: [boot] systemd=true, [automount] enabled=false, [interop] enabled=false &amp; appendWindowsPath=false.&quot;
     Write-Host &quot;  3. Run: sudo apt-get update &amp;&amp; sudo apt-get install -y podman openssh-client acl&quot;
     Write-Host &quot;  4. Back in PowerShell, run: wsl --shutdown   (restarts WSL2 cleanly), then re-run .\setup-win11.ps1&quot;
@@ -42916,15 +42934,20 @@ Show-StepHeader 3 &quot;Stage Recipe Files &amp; Build Image&quot; &quot;We stre
 if (Confirm-Step &quot;Copy recipe files to ~/agent-sandbox in $Distro and run check + build?&quot;) {
     if ($DryRun) {
         Write-Host &quot;[DryRun] wsl -d $Distro -- mkdir -p ~/agent-sandbox&quot;
-        Write-Host &quot;[DryRun] cmd /c `&quot;tar --exclude=keys --exclude=docs --exclude=.git -cf - -C `&quot;$ScriptDir`&quot; . | wsl -d $Distro -- tar -xf - -C ~/agent-sandbox`&quot;&quot;
-        Write-Host &quot;[DryRun] wsl -d $Distro -- bash -lc &#x27;cd ~/agent-sandbox &amp;&amp; sed -i \&quot;s/\r$//\&quot; *.sh proxy/*.sh &amp;&amp; chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh &amp;&amp; ./sandbox.sh check&#x27;&quot;
+        Write-Host &quot;[DryRun] Push-Location &#x27;$ScriptDir&#x27;; cmd /c &#x27;tar --exclude=keys --exclude=docs --exclude=.git -cf - . | wsl -d $Distro -- tar -xf - -C ~/agent-sandbox&#x27;&quot;
+        Write-Host &quot;[DryRun] wsl -d $Distro -- bash -lc &#x27;cd ~/agent-sandbox &amp;&amp; for f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f `$f ] &amp;&amp; tr -d \\015 &lt; `$f &gt; `$f.lf &amp;&amp; mv `$f.lf `$f; done &amp;&amp; chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh &amp;&amp; ./sandbox.sh check&#x27;&quot;
         if (-not $SkipBuild) { Write-Host &quot;[DryRun] wsl -d $Distro -- bash -lc &#x27;cd ~/agent-sandbox &amp;&amp; ./sandbox.sh build&#x27;&quot; }
     } else {
         &amp; wsl.exe -d $Distro -- mkdir -p ~/agent-sandbox
         if ($LASTEXITCODE -ne 0) { throw &quot;Failed to create ~/agent-sandbox in $Distro.&quot; }
-        &amp; cmd /c &quot;tar --exclude=keys --exclude=docs --exclude=.git -cf - -C `&quot;$ScriptDir`&quot; . | wsl -d $Distro -- tar -xf - -C ~/agent-sandbox&quot;
+        Push-Location -LiteralPath $ScriptDir
+        try {
+            &amp; cmd /c &quot;tar --exclude=keys --exclude=docs --exclude=.git -cf - . | wsl -d $Distro -- tar -xf - -C ~/agent-sandbox&quot;
+        } finally {
+            Pop-Location
+        }
         if ($LASTEXITCODE -ne 0) { throw &quot;tar staging into $Distro failed (exit $LASTEXITCODE).&quot; }
-        &amp; wsl.exe -d $Distro -- bash -lc &#x27;cd ~/agent-sandbox &amp;&amp; sed -i &quot;s/\r$//&quot; *.sh proxy/*.sh &amp;&amp; chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh &amp;&amp; ./sandbox.sh check&#x27;
+        &amp; wsl.exe -d $Distro -- bash -lc &#x27;cd ~/agent-sandbox &amp;&amp; for f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f $f ] &amp;&amp; tr -d \\015 &lt; $f &gt; $f.lf &amp;&amp; mv $f.lf $f; done &amp;&amp; chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh &amp;&amp; ./sandbox.sh check&#x27;
         if ($LASTEXITCODE -ne 0) { throw &quot;./sandbox.sh check reported failures.&quot; }
         if (-not $SkipBuild) {
             Write-Host &quot;  Building Ubuntu 26.04 container image (first run downloads ~1-2 GB and takes 3-8 minutes)...&quot; -ForegroundColor Cyan
@@ -42957,9 +42980,12 @@ if (Confirm-Step &quot;Configure Windows SSH key ($keyPath), Podman secret, and 
             Write-Host &quot;  [OK] Existing SSH keypair preserved: $keyPath&quot;
         }
 
-        &amp; wsl.exe -d $Distro -- podman secret rm wsl2_podman_box_pubkey 2&gt;$null | Out-Null
-        $cleanPub = ((Get-Content -LiteralPath $pubPath -Raw).Replace(&quot;`r&quot;, &quot;&quot;))
-        $cleanPub | &amp; wsl.exe -d $Distro -- podman secret create wsl2_podman_box_pubkey -
+        &amp; wsl.exe -d $Distro -- podman secret exists wsl2_podman_box_pubkey 2&gt;$null
+        if ($LASTEXITCODE -eq 0) {
+            &amp; wsl.exe -d $Distro -- podman secret rm wsl2_podman_box_pubkey | Out-Null
+        }
+        $pubContent = Get-Content -LiteralPath $pubPath -Raw
+        $pubContent | &amp; wsl.exe -d $Distro -- sh -c &#x27;tr -d \\015 | podman secret create wsl2_podman_box_pubkey -&#x27;
         if ($LASTEXITCODE -ne 0) { throw &quot;Failed to register Podman secret wsl2_podman_box_pubkey.&quot; }
 
         if (-not (Test-Path -LiteralPath $cfgPath)) { New-Item -ItemType File -Path $cfgPath | Out-Null }
@@ -43217,7 +43243,11 @@ case &quot;$-&quot; in
         _sbx_win=&quot;C:\ hidden&quot;
         [ -d /mnt/c ] &amp;&amp; _sbx_win=&quot;WARNING: /mnt/c present&quot;
         _sbx_net=&quot;direct&quot;
-        [ -n &quot;${SANDBOX_PROXY:-${http_proxy:-}}&quot; ] &amp;&amp; _sbx_net=&quot;Squid proxy&quot;
+        if ! awk &#x27;NR&gt;2 &amp;&amp; $1 !~ /^lo:/ {found=1} END {exit !found}&#x27; /proc/net/dev 2&gt;/dev/null; then
+            _sbx_net=&quot;air-gapped (offline)&quot;
+        elif [ -n &quot;${SANDBOX_PROXY:-${http_proxy:-}}&quot; ]; then
+            _sbx_net=&quot;Squid proxy&quot;
+        fi
         printf &#x27;[Sandbox] %s | %s | %s | Net: %s\n&#x27; &quot;$_sbx_mode&quot; &quot;$_sbx_gpu&quot; &quot;$_sbx_win&quot; &quot;$_sbx_net&quot;
         unset _sbx_mode _sbx_gpu _sbx_win _sbx_net
         ;;
@@ -43293,7 +43323,7 @@ if [ &quot;$(id -u)&quot; -ne 0 ]; then
     if ! ensure_agent_dirs 2&gt;/dev/null; then
         echo &quot;ERROR: Cannot initialize ${AGENT_HOME} directories as UID $(id -u).&quot; &gt;&amp;2
         echo &quot;If this Named Volume was imported from a backup or previously used with different ownership, fix it once:&quot; &gt;&amp;2
-        echo &quot;  podman run --rm --user 0 -v &lt;volume&gt;:/home/${AGENT_USER} localhost/agent-sandbox:latest chown -R ${AGENT_USER}:${AGENT_USER} /home/${AGENT_USER}&quot; &gt;&amp;2
+        echo &quot;  podman run --rm --entrypoint \&quot;\&quot; --user 0 -v &lt;volume&gt;:/home/${AGENT_USER} localhost/agent-sandbox:latest chown -R ${AGENT_USER}:${AGENT_USER} /home/${AGENT_USER}&quot; &gt;&amp;2
         exit 1
     fi
 
@@ -43653,7 +43683,7 @@ start_proxy() {
     fi
     podman start &quot;${PROXY_NAME}&quot; &gt;/dev/null
     if podman exec &quot;${PROXY_NAME}&quot; test -f /run/squid/squid.pid &gt;/dev/null 2&gt;&amp;1; then
-        podman exec &quot;${PROXY_NAME}&quot; reload-allowlist.sh &gt;/dev/null || true
+        podman exec &quot;${PROXY_NAME}&quot; reload-allowlist.sh || echo &quot;WARNING: reload-allowlist.sh failed in ${PROXY_NAME}; check allowed-domains.txt syntax.&quot; &gt;&amp;2
     fi
 }
 
@@ -43722,11 +43752,11 @@ run_box() {
     if [ -n &quot;${IO_DIR}&quot; ]; then
         mkdir -p &quot;${IO_DIR}&quot; &amp;&amp; chmod 700 &quot;${IO_DIR}&quot;
         mkdir -p &quot;${IO_DIR}/input&quot; &quot;${IO_DIR}/output&quot;
-        podman unshare chown &quot;${AGENT_UID}:${AGENT_UID}&quot; &quot;${IO_DIR}/output&quot; 2&gt;/dev/null || true
-        podman unshare chmod 777 &quot;${IO_DIR}/output&quot; 2&gt;/dev/null || true
+        podman unshare chown &quot;${AGENT_UID}:${AGENT_UID}&quot; &quot;${IO_DIR}/output&quot; || echo &quot;WARNING: podman unshare chown failed on ${IO_DIR}/output&quot; &gt;&amp;2
+        podman unshare chmod 777 &quot;${IO_DIR}/output&quot; || echo &quot;WARNING: podman unshare chmod failed on ${IO_DIR}/output&quot; &gt;&amp;2
         if command -v setfacl &gt;/dev/null 2&gt;&amp;1; then
-            podman unshare setfacl -m &quot;u:0:rwx,u:${AGENT_UID}:rwx,m::rwx&quot; &quot;${IO_DIR}/output&quot; 2&gt;/dev/null || true
-            podman unshare setfacl -d -m &quot;u:0:rwx,u:${AGENT_UID}:rwx,m::rwx,o::rwx&quot; &quot;${IO_DIR}/output&quot; 2&gt;/dev/null || true
+            podman unshare setfacl -m &quot;u:0:rwx,u:${AGENT_UID}:rwx,m::rwx&quot; &quot;${IO_DIR}/output&quot; || echo &quot;WARNING: setfacl failed on ${IO_DIR}/output&quot; &gt;&amp;2
+            podman unshare setfacl -d -m &quot;u:0:rwx,u:${AGENT_UID}:rwx,m::rwx,o::rwx&quot; &quot;${IO_DIR}/output&quot; || echo &quot;WARNING: default setfacl failed on ${IO_DIR}/output&quot; &gt;&amp;2
         fi
         args+=(
             -v &quot;${IO_DIR}/input:/home/${AGENT_USER}/input:ro,z,nosuid,nodev&quot;
@@ -43787,10 +43817,17 @@ check_host() {
         else
             _pass &quot;Windows C:\\ drive (/mnt/c) is not mounted&quot;
         fi
-        if [ -f /etc/wsl.conf ] &amp;&amp; grep -qiE &#x27;^\s*enabled\s*=\s*false&#x27; /etc/wsl.conf; then
-            _pass &quot;/etc/wsl.conf contains isolation flags&quot;
+        if [ -f /etc/wsl.conf ] &amp;&amp; awk &#x27;
+            /^\[/ { sect=tolower($0); sub(/\r$/, &quot;&quot;, sect) }
+            /^[[:space:]]*enabled[[:space:]]*=[[:space:]]*false/ {
+                if (sect ~ /^\[automount\]/) am=1
+                if (sect ~ /^\[interop\]/) io=1
+            }
+            END { exit !(am &amp;&amp; io) }
+        &#x27; /etc/wsl.conf; then
+            _pass &quot;/etc/wsl.conf disables both [automount] and [interop]&quot;
         else
-            _warn &quot;/etc/wsl.conf may be missing [automount]/[interop] enabled = false&quot;
+            _warn &quot;/etc/wsl.conf is missing [automount] or [interop] enabled = false&quot;
         fi
     else
         _pass &quot;Environment: Native Linux host&quot;
@@ -44040,6 +44077,12 @@ case &quot;${cmd}&quot; in
                 echo &quot;WARNING: Existing &#x27;${BOX_NAME}&#x27; is Level 1; HARDENED=1 requires recreating the container shell: HARDENED=1 ./sandbox.sh reset&quot; &gt;&amp;2
             elif [ &quot;${HARDENED}&quot; = &quot;0&quot; ] &amp;&amp; [ &quot;${existing_ro}&quot; = &quot;true&quot; ]; then
                 echo &quot;WARNING: Existing &#x27;${BOX_NAME}&#x27; is Level 2 Hardened; switching back to Level 1 requires: ./sandbox.sh reset&quot; &gt;&amp;2
+            fi
+            existing_netmode=&quot;$(podman inspect -f &#x27;{{.HostConfig.NetworkMode}}&#x27; &quot;${BOX_NAME}&quot; 2&gt;/dev/null || true)&quot;
+            if [ &quot;${OFFLINE}&quot; = &quot;1&quot; ] &amp;&amp; [ &quot;${existing_netmode}&quot; != &quot;none&quot; ]; then
+                echo &quot;WARNING: Existing &#x27;${BOX_NAME}&#x27; has networking enabled; OFFLINE=1 requires recreating: OFFLINE=1 HARDENED=1 ./sandbox.sh reset (or ./sandbox.sh mode offline)&quot; &gt;&amp;2
+            elif [ &quot;${OFFLINE}&quot; = &quot;0&quot; ] &amp;&amp; [ &quot;${existing_netmode}&quot; = &quot;none&quot; ]; then
+                echo &quot;WARNING: Existing &#x27;${BOX_NAME}&#x27; is Level 3 Air-Gapped (--network none); re-enabling network requires: ./sandbox.sh reset (or ./sandbox.sh mode ...)&quot; &gt;&amp;2
             fi
             existing_nets=&quot;$(podman inspect -f &#x27;{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}&#x27; &quot;${BOX_NAME}&quot; 2&gt;/dev/null || true)&quot;
             if [[ &quot; ${existing_nets} &quot; == *&quot; ${NET_NAME} &quot;* ]]; then
@@ -44331,7 +44374,16 @@ function Start-ProxyContainer {
         $envLines = (&amp; podman inspect --format &#x27;{{range .Config.Env}}{{println .}}{{end}}&#x27; $ProxyName 2&gt;$null)
         $targetPortLine = ($envLines | Where-Object { $_ -like &quot;SSH_TARGET_PORT=*&quot; } | Select-Object -First 1)
         $currentTargetPort = if ($targetPortLine) { (&quot;$targetPortLine&quot; -replace &#x27;^SSH_TARGET_PORT=&#x27;, &#x27;&#x27;).Trim() } else { &quot;22&quot; }
-        $currentHostPort = ((&amp; podman inspect --format &#x27;{{range $k,$v := .HostConfig.PortBindings}}{{if eq $k &quot;2222/tcp&quot;}}{{(index $v 0).HostPort}}{{end}}{{end}}&#x27; $ProxyName 2&gt;$null) -join &quot;&quot;).Trim()
+        $pbJson = ((&amp; podman inspect --format &#x27;{{json .HostConfig.PortBindings}}&#x27; $ProxyName 2&gt;$null) -join &quot;&quot;)
+        $currentHostPort = &quot;&quot;
+        if ($pbJson) {
+            try {
+                $pbObj = $pbJson | ConvertFrom-Json
+                if ($pbObj.&#x27;2222/tcp&#x27; -and $pbObj.&#x27;2222/tcp&#x27;.Count -gt 0) {
+                    $currentHostPort = &quot;$($pbObj.&#x27;2222/tcp&#x27;[0].HostPort)&quot;.Trim()
+                }
+            } catch { }
+        }
         if ($currentTargetPort -ne &quot;$TargetBoxPort&quot; -or ($currentHostPort -and $currentHostPort -ne &quot;$SshPort&quot;)) {
             Write-Host &quot;Recreating $ProxyName so SSH forwards 127.0.0.1:$SshPort -&gt; target port $TargetBoxPort...&quot;
             Invoke-PodmanQuiet @(&quot;rm&quot;, &quot;-f&quot;, $ProxyName) | Out-Null
@@ -44364,7 +44416,8 @@ function Start-ProxyContainer {
     podman start $ProxyName | Out-Null
     if ($LASTEXITCODE -ne 0) { throw &quot;podman start failed for $ProxyName (exit $LASTEXITCODE).&quot; }
     if ((Invoke-PodmanQuiet @(&quot;exec&quot;, $ProxyName, &quot;test&quot;, &quot;-f&quot;, &quot;/run/squid/squid.pid&quot;)) -eq 0) {
-        Invoke-PodmanQuiet @(&quot;exec&quot;, $ProxyName, &quot;reload-allowlist.sh&quot;) | Out-Null
+        &amp; podman exec $ProxyName reload-allowlist.sh
+        if ($LASTEXITCODE -ne 0) { Write-Warning &quot;Squid reload-allowlist.sh failed (exit $LASTEXITCODE); check allowed-domains.txt syntax.&quot; }
     }
 }
 
@@ -44434,8 +44487,9 @@ function Start-NewBox {
     if ($IoDir) {
         if ($IoDir -match &#x27;[&quot;`\r\n]&#x27;) { throw &quot;Invalid characters in -IoDir.&quot; }
         if ($IoDir.StartsWith(&quot;/&quot;)) {
-            $aclCmd = &quot;mkdir -p &#x27;$IoDir/input&#x27; &#x27;$IoDir/output&#x27; &amp;&amp; chmod 700 &#x27;$IoDir&#x27; &amp;&amp; podman unshare chown ${AgentUid}:${AgentUid} &#x27;$IoDir/output&#x27; &amp;&amp; podman unshare chmod 777 &#x27;$IoDir/output&#x27; &amp;&amp; (command -v setfacl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; podman unshare setfacl -m u:0:rwx,u:${AgentUid}:rwx,m::rwx &#x27;$IoDir/output&#x27; &amp;&amp; podman unshare setfacl -d -m u:0:rwx,u:${AgentUid}:rwx,m::rwx,o::rwx &#x27;$IoDir/output&#x27; || true)&quot;
-            Invoke-MachineSsh -TargetMachine $activeMachine -RemoteCommand $aclCmd | Out-Null
+            $aclCmd = &quot;mkdir -p &#x27;$IoDir/input&#x27; &#x27;$IoDir/output&#x27; &amp;&amp; chmod 700 &#x27;$IoDir&#x27; &amp;&amp; podman unshare chown ${AgentUid}:${AgentUid} &#x27;$IoDir/output&#x27; &amp;&amp; podman unshare chmod 777 &#x27;$IoDir/output&#x27; &amp;&amp; { if command -v setfacl &gt;/dev/null 2&gt;&amp;1; then podman unshare setfacl -m u:0:rwx,u:${AgentUid}:rwx,m::rwx &#x27;$IoDir/output&#x27; &amp;&amp; podman unshare setfacl -d -m u:0:rwx,u:${AgentUid}:rwx,m::rwx,o::rwx &#x27;$IoDir/output&#x27;; fi; }&quot;
+            if ($activeMachine) { &amp; podman machine ssh $activeMachine $aclCmd } else { &amp; podman machine ssh $aclCmd }
+            if ($LASTEXITCODE -ne 0) { Write-Warning &quot;IO_DIR permission/ACL setup in Podman VM returned exit $LASTEXITCODE for $IoDir/output.&quot; }
             $args += @(&quot;-v&quot;, &quot;${IoDir}/input:/home/${AgentUser}/input:ro,z,nosuid,nodev&quot;, &quot;-v&quot;, &quot;${IoDir}/output:/home/${AgentUser}/output:rw,z,nosuid,nodev&quot;)
         } else {
             Write-Warning &quot;Mounting a Windows host path ($IoDir) requires [automount] enabled in your Podman VM (omitting &#x27;:z&#x27; on Windows/9p mounts). For zero-C:\ isolation, pass a VM-local path like -IoDir /home/user/sandbox-io.&quot;
@@ -44739,6 +44793,12 @@ switch ($Action) {
                 Write-Warning &quot;Existing &#x27;$BoxName&#x27; is Level 1; -Hardened requires recreating the container shell: .\sandbox.ps1 reset -Hardened&quot;
             } elseif (-not $Hardened -and $existingRo -eq &quot;true&quot;) {
                 Write-Warning &quot;Existing &#x27;$BoxName&#x27; is Level 2 Hardened; switching back to Level 1 requires: .\sandbox.ps1 reset&quot;
+            }
+            $existingNetMode = ((&amp; podman inspect -f &#x27;{{.HostConfig.NetworkMode}}&#x27; $BoxName 2&gt;$null) -join &quot;&quot;).Trim()
+            if ($Offline -and $existingNetMode -ne &quot;none&quot;) {
+                Write-Warning &quot;Existing &#x27;$BoxName&#x27; has networking enabled; -Offline requires recreating: .\sandbox.ps1 reset -Hardened -Offline (or .\sandbox.ps1 mode offline)&quot;
+            } elseif (-not $Offline -and $existingNetMode -eq &quot;none&quot;) {
+                Write-Warning &quot;Existing &#x27;$BoxName&#x27; is Level 3 Air-Gapped (--network none); re-enabling network requires: .\sandbox.ps1 reset (or .\sandbox.ps1 mode ...)&quot;
             }
             $existingNets = ((&amp; podman inspect -f &#x27;{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}&#x27; $BoxName 2&gt;$null) -join &quot;&quot;)
             if (&quot;$existingNets&quot; -match &quot;(^|\s)$([regex]::Escape($NetName))(\s|$)&quot;) {
@@ -45287,31 +45347,35 @@ cat &lt;&lt;&#x27;EOF_SANDBOX_FILE&#x27; &gt; &quot;$TARGET/proxy-config/allowed
 EOF_SANDBOX_FILE
 
 cat &lt;&lt;&#x27;EOF_SANDBOX_FILE&#x27; &gt; &quot;$TARGET/proxy-config/profiles/core.txt&quot;
-# Core OS, GitHub, PyPI, Google/Antigravity, PyTorch &amp; NVIDIA domains
+# Core OS, GitHub, PyPI, uv/Astral &amp; Google/Antigravity domains
 .ubuntu.com
 .github.com
 .githubusercontent.com
 .pypi.org
 .pythonhosted.org
+.astral.sh
 .googleapis.com
 .google.com
 .gstatic.com
 .gvt1.com
-.pytorch.org
-.nvidia.com
 EOF_SANDBOX_FILE
 
 cat &lt;&lt;&#x27;EOF_SANDBOX_FILE&#x27; &gt; &quot;$TARGET/proxy-config/profiles/bio.txt&quot;
-# Bioinformatics / Conda / Pixi / R domains
+# Bioinformatics, Conda, Pixi, R &amp; Biological Database domains
 .prefix.dev
 .anaconda.org
 .bioconda.github.io
 .r-project.org
 .bioconductor.org
+.ncbi.nlm.nih.gov
+.uniprot.org
+.rcsb.org
 EOF_SANDBOX_FILE
 
 cat &lt;&lt;&#x27;EOF_SANDBOX_FILE&#x27; &gt; &quot;$TARGET/proxy-config/profiles/ml.txt&quot;
-# Machine learning weights &amp; HuggingFace Hub domains
+# Machine learning frameworks, CUDA wheels &amp; HuggingFace Hub domains
+.pytorch.org
+.nvidia.com
 .huggingface.co
 .hf.co
 .xethub.hf.co
@@ -45369,7 +45433,8 @@ flowchart LR
 
 ### Choose How You Want to Set Up
 
-- **Option A — Guided Interactive Script *(Easiest)*:** Prints *why* each security boundary matters, asks `[Y/n]`, and automates staging, SSH keys, and launch cleanly (supports `-DryRun`):
+- **Interactive Setup Wizard (Web UI — Transparent Step-by-Step Default):** Open [`docs/index.html`](docs/index.html) (or live at **https://baslerlab.github.io/Agent-SandBox-Setup/**) to answer a few questions and get exact, non-black-box `podman` commands for your setup.
+- **Option A — Guided Interactive Script *(PowerShell)*:** Prints *why* each security boundary matters, asks `[Y/n]`, and automates staging, SSH keys, and launch cleanly (supports `-DryRun`):
   ```powershell
   powershell -ExecutionPolicy Bypass -File .\setup-win11.ps1
   ```
@@ -45386,10 +45451,30 @@ flowchart LR
 
 ## Manual 5 Steps to a Working Sandbox (~15 min)
 
-### 1. Disable `C:\` Mounts &amp; Install Podman in Ubuntu WSL2
-Inside **Ubuntu WSL2** (install once in Admin PowerShell via `wsl --install -d Ubuntu` if missing; check `cat /etc/wsl.conf 2&gt;/dev/null` first so you edit rather than duplicate an existing `[boot]` header):
+### 1. Enable WSL2 (if needed), Disable `C:\` Mounts &amp; Install Podman in Ubuntu WSL2
+&lt;details&gt;
+&lt;summary&gt;WSL2 not enabled on your Windows 11 PC yet? (Expand for 1-minute enablement &amp;amp; common blockers)&lt;/summary&gt;
+
+1. **Standard way:** Open **Windows PowerShell (Run as Administrator)** and run `wsl --install -d Ubuntu`, reboot if asked, and create your Linux username/password.
+2. **If `wsl --install` fails because Windows features are disabled:** Run both in **Admin PowerShell**, reboot Windows, then finish setup:
+   ```powershell
+   dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+   dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+   # Reboot Windows, then in Admin PowerShell:
+   wsl --set-default-version 2
+   wsl --update
+   wsl --install -d Ubuntu
+   ```
+3. **Common blockers:**
+   - Error `0x80370102`: Enable **Intel VT-x / AMD-V (SVM)** virtualization in BIOS/UEFI (check *Task Manager → Performance → CPU → Virtualization: Enabled*).
+   - Managed/university PC without Admin rights: Ask IT once to enable *Windows Subsystem for Linux* and *Virtual Machine Platform*.
+   - `wsl -l -v` shows **VERSION 1**: Run `wsl --update`, then `wsl --set-version Ubuntu 2`.
+
+&lt;/details&gt;
+
+Inside **Ubuntu WSL2** (after installing `Ubuntu` above; inspect `/etc/wsl.conf` first so you edit rather than duplicate an existing `[boot]` header):
 ```bash
-cat /etc/wsl.conf 2&gt;/dev/null || true
+[ -f /etc/wsl.conf ] &amp;&amp; cat /etc/wsl.conf || echo &quot;(No /etc/wsl.conf yet - safe to create)&quot;
 sudo tee -a /etc/wsl.conf &lt;&lt;&#x27;EOF&#x27;
 
 [boot]
@@ -45404,18 +45489,19 @@ appendWindowsPath = false
 EOF
 sudo apt-get update &amp;&amp; sudo apt-get install -y podman openssh-client acl
 ```
-Restart WSL2 once from **Windows PowerShell**, then verify `/mnt/c` is gone and rootless Podman is active:
+Restart WSL2 once from **Windows PowerShell**, then verify `/mnt/c` is actually unmounted (empty `c/d` folder stubs may still show in `ls /mnt`, so `mountpoint` + `ls -A` is the conclusive check) and rootless Podman is active:
 ```powershell
 wsl --shutdown
-wsl -d Ubuntu -- ls /mnt
+wsl -d Ubuntu -- mountpoint /mnt/c
+wsl -d Ubuntu -- ls -A /mnt/c
 wsl -d Ubuntu -- podman info --format &#x27;rootless={{.Host.Security.Rootless}}&#x27;
 ```
 
 ### 2. Enable NVIDIA GPU CDI *(Skip if no NVIDIA GPU — `USE_GPU=auto` falls back to CPU-only automatically)*
 Install the standard NVIDIA Windows driver on Windows 11, then once inside **Ubuntu WSL2**:
 ```bash
-curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | sudo gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
-curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list | sed &#x27;s#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g&#x27; | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list &gt;/dev/null
+curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | sudo gpg --dearmor --yes -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list | sed &#x27;s#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g&#x27; | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list
 sudo apt-get update &amp;&amp; sudo apt-get install -y nvidia-container-toolkit
 sudo mkdir -p /etc/cdi &amp;&amp; sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml &amp;&amp; sudo chmod 644 /etc/cdi/nvidia.yaml
 ```
@@ -45440,8 +45526,9 @@ From **Windows PowerShell**:
 ```powershell
 mkdir &quot;$HOME\.ssh&quot; -Force | Out-Null
 ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\wsl2_podman_box_ed25519&quot; -C &quot;WSL2-Podman-Box&quot;
-wsl.exe -d Ubuntu -- podman secret rm wsl2_podman_box_pubkey 2&gt;$null
-(Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw).Replace(&quot;`r&quot;,&quot;&quot;) | wsl.exe -d Ubuntu -- podman secret create wsl2_podman_box_pubkey -
+wsl.exe -d Ubuntu -- podman secret ls
+# If replacing an old secret, run first: wsl.exe -d Ubuntu -- podman secret rm wsl2_podman_box_pubkey
+Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d Ubuntu -- sh -c &#x27;tr -d \\015 | podman secret create wsl2_podman_box_pubkey -&#x27;
 
 @&quot;
 
@@ -45460,7 +45547,7 @@ Host WSL2-Podman-Box
 ### 5. Launch, Audit &amp; Connect Your Desktop App
 Inside **Ubuntu WSL2**: `./sandbox.sh start &amp;&amp; ./sandbox.sh audit`  
 From **Windows PowerShell**: `ssh WSL2-Podman-Box &quot;id &amp;&amp; hostname &amp;&amp; (nvidia-smi || echo CPU-only)&quot;`  
-Then open **Antigravity Desktop** (`Ctrl+Shift+P` → **Connect to SSH Host...** → **`WSL2-Podman-Box`** → `/home/agent/workspace`) or **Claude Desktop** (**Code → SSH → `WSL2-Podman-Box`**).  
+Then open **Antigravity Desktop** (`Ctrl+Shift+P` → **Connect to SSH Host...** → **`WSL2-Podman-Box`** → `/home/agent/workspace`) or **Claude Desktop** (**Code → SSH → `WSL2-Podman-Box`**), and ask the new chat inside the sandbox to run `id &amp;&amp; hostname &amp;&amp; mountpoint /mnt/c` to confirm isolation.  
 *(Tip: keep one Ubuntu WSL2 window open or run `sudo loginctl enable-linger $USER` so Windows doesn&#x27;t idle-stop WSL2 after 8s.)*
 
 ---
@@ -45650,8 +45737,9 @@ Prefer managing containers from Windows PowerShell &amp; **Podman Desktop UI** (
    podman system connection default agent-vm
    podman machine ssh agent-vm
    # Inside VM: append [automount]\nenabled = false and [interop]\nenabled = false\nappendWindowsPath = false to /etc/wsl.conf (preserving existing lines!), then:
-   podman machine stop agent-vm &amp;&amp; podman machine start agent-vm
-   podman machine ssh agent-vm &quot;ls -la /mnt&quot;        # Must show no &#x27;c&#x27;
+   podman machine stop agent-vm
+   podman machine start agent-vm
+   podman machine ssh agent-vm &quot;mountpoint /mnt/c; ls -A /mnt/c&quot;   # Expect &#x27;not a mountpoint&#x27; &amp; empty output
    ```
 2. **Optional GPU CDI inside Podman VM (Fedora-based):** Install `nvidia-container-toolkit` (`dnf install -y nvidia-container-toolkit`) and run `sudo mkdir -p /etc/cdi &amp;&amp; sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml &amp;&amp; sudo chmod 644 /etc/cdi/nvidia.yaml`.
 3. **Allow local script once &amp; build:**
@@ -45660,11 +45748,11 @@ Prefer managing containers from Windows PowerShell &amp; **Podman Desktop UI** (
    .\sandbox.ps1 check
    .\sandbox.ps1 build
    ```
-4. **Windows SSH key + secret (clean LF, omit `-N &#x27;&quot;&quot;&#x27;`):**
+4. **Windows SSH key + secret (clean LF stripped on Linux side, omit `-N &#x27;&quot;&quot;&#x27;`):**
    ```powershell
    ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\win11_podman_box_ed25519&quot; -C &quot;Win11-Podman-Box&quot;
-   podman secret rm win11_podman_box_pubkey 2&gt;$null
-   (Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw).Replace(&quot;`r&quot;,&quot;&quot;) | podman secret create win11_podman_box_pubkey -
+   podman secret ls   # Run &#x27;podman secret rm win11_podman_box_pubkey&#x27; first only if replacing an existing key
+   Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw | podman machine ssh -- &#x27;tr -d \\015 | podman secret create win11_podman_box_pubkey -&#x27;
    # Add Host Win11-Podman-Box (HostName 127.0.0.1, Port 2223, User agent, ForwardAgent no, UserKnownHostsFile ~/.ssh/known_hosts_win11_podman_box) to $HOME\.ssh\config
    ```
 5. **Launch, switch modes, audit &amp; export safely:**
@@ -45764,7 +45852,7 @@ Record these facts silently:
 - **GPU status:** Both `sandbox.sh` (`USE_GPU=auto`) and `sandbox.ps1` (`-Gpu auto`) now auto-detect `/etc/cdi/nvidia.yaml` and fall back cleanly to CPU-only if absent. Still record whether `nvidia-smi` succeeds so you know whether to run GPU CDI setup in Gate 3.
 - **PowerShell script policy (if using Path B `sandbox.ps1`):** If `Get-ExecutionPolicy` for `CurrentUser` and `LocalMachine` is `Undefined`/`Restricted`, run Path B commands with `powershell -ExecutionPolicy Bypass -File .\sandbox.ps1 ...` (or ask the user to run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once).
 
-Before modifying anything, ask the user these **3 quick questions**:
+Before modifying anything, confirm or ask the user these **3 quick questions** *(unless the user already specified them in their prompt)*:
 1. **Desktop GUI or CLI-Only?**
    - *Default (Recommended):* Rootless Podman container (works with **Antigravity Desktop**, **Claude Desktop**, **OpenCode Desktop**, plus CLI in `tmux`).
    - *Quick CLI-only option (2 minutes, no container build, Ubuntu WSL2):* `bwrap-sandbox.sh`.
@@ -45783,13 +45871,21 @@ If the user chose **Quick CLI-only `bwrap`**, pause the Podman path and walk the
 Run each gate **in order**, checking whether it is already done before asking the user to act.
 
 ### Gate 1: WSL2 Ubuntu Installed (if Path A and Ubuntu missing)
-- Inspect `wsl -l -v` output and set `&lt;DISTRO&gt;` to the user&#x27;s installed Ubuntu distribution name (typically `Ubuntu` or `Ubuntu-24.04` — use `&lt;DISTRO&gt;` in all `wsl -d &lt;DISTRO&gt;` commands below).
+- Inspect `wsl -l -v` output and set `&lt;DISTRO&gt;` to the user&#x27;s installed Ubuntu distribution name (typically `Ubuntu` or `Ubuntu-26.04` — use `&lt;DISTRO&gt;` in all `wsl -d &lt;DISTRO&gt;` commands below).
 - If `wsl -l -v` does **not** show an Ubuntu distro (or WSL2 is missing):
   - **Human Action Required:** Ask the user to open **Windows PowerShell (Run as Administrator)**, approve the UAC prompt, run:
     ```powershell
     wsl --install -d Ubuntu
     ```
     reboot Windows if requested, and finish creating their Ubuntu Linux username/password in the Ubuntu window that opens. Stop and wait until the user confirms Ubuntu opens cleanly.
+  - **If WSL2 is not enabled or `wsl --install` fails:**
+    - Have the user run `systeminfo | findstr /i &quot;Virtualization Hyper-V&quot;` (or check Task Manager → Performance → CPU for *Virtualization: Enabled*). If error `0x80370102` appears, tell them to enable **Intel VT-x / AMD-V** in BIOS/UEFI.
+    - If Windows features are disabled, give them these Admin PowerShell commands, ask them to **reboot Windows**, then run `wsl --set-default-version 2`, `wsl --update`, and `wsl --install -d Ubuntu`:
+      ```powershell
+      dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+      dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+      ```
+    - If they lack local Administrator rights (managed work/university PC), tell them IT must enable *Windows Subsystem for Linux* and *Virtual Machine Platform* once. If `wsl -l -v` shows Version `1`, instruct them to run `wsl --update` then `wsl --set-version &lt;DISTRO&gt; 2`.
 
 ### Gate 2: Ensure `systemd=true`, Disable `C:\` Automount &amp; Interop + Install Rootless Podman
 - **Path A (Ubuntu WSL2):**
@@ -45797,12 +45893,13 @@ Run each gate **in order**, checking whether it is already done before asking th
      ```powershell
      wsl -d &lt;DISTRO&gt; -- cat /etc/wsl.conf
      wsl -d &lt;DISTRO&gt; -- ps -p 1 -o comm=
-     wsl -d &lt;DISTRO&gt; -- ls -la /mnt
+     wsl -d &lt;DISTRO&gt; -- mountpoint /mnt/c
+     wsl -d &lt;DISTRO&gt; -- ls -A /mnt/c
      wsl -d &lt;DISTRO&gt; -- podman info --format &#x27;rootless={{.Host.Security.Rootless}}&#x27;
      ```
   2. If `/mnt/c` still exists, `PID 1` is not `systemd`, or `podman` is missing, give the user this exact block to paste into their **Ubuntu WSL2 terminal** (it needs their `sudo` password interactively):
      ```bash
-     cat /etc/wsl.conf 2&gt;/dev/null || true
+     [ -f /etc/wsl.conf ] &amp;&amp; cat /etc/wsl.conf || echo &quot;(No /etc/wsl.conf yet)&quot;
      # Include [boot] systemd=true if not already present (required for rootless Podman)
      sudo tee -a /etc/wsl.conf &lt;&lt;&#x27;EOF&#x27;
 
@@ -45826,13 +45923,14 @@ Run each gate **in order**, checking whether it is already done before asking th
   4. Wait a few seconds, then verify in **Windows PowerShell**:
      ```powershell
      wsl -d &lt;DISTRO&gt; -- ps -p 1 -o comm=
-     wsl -d &lt;DISTRO&gt; -- ls /mnt
+     wsl -d &lt;DISTRO&gt; -- mountpoint /mnt/c
+     wsl -d &lt;DISTRO&gt; -- ls -A /mnt/c
      wsl -d &lt;DISTRO&gt; -- podman info --format &#x27;rootless={{.Host.Security.Rootless}} networkBackend={{.Host.NetworkBackend}} cgroupVersion={{.Host.CgroupsVersion}}&#x27;
      ```
-     Confirm `PID 1` prints `systemd`, `/mnt` shows **no `c` directory**, and `rootless=true`.
+     Confirm `PID 1` prints `systemd`, `mountpoint /mnt/c` prints `/mnt/c is not a mountpoint` (`ls -A /mnt/c` empty — note empty stub directories in `ls /mnt` are harmless), and `rootless=true`.
 
 - **Path B (Windows 11 Podman Desktop):**
-  - Verify `podman machine inspect --format &quot;{{.Rootful}}&quot;` prints `false`. If creating a dedicated VM (`podman machine init --now agent-vm &amp;&amp; podman system connection default agent-vm`), pass `-MachineName agent-vm` (or let `sandbox.ps1` auto-detect it). Inside `podman machine ssh &lt;vm&gt;`, disable `[automount]` and `[interop]`, then restart the VM (`podman machine stop &lt;vm&gt; &amp;&amp; podman machine start &lt;vm&gt;`) and verify `/mnt/c` is absent.
+  - Verify `podman machine inspect --format &quot;{{.Rootful}}&quot;` prints `false`. If creating a dedicated VM (`podman machine init --now agent-vm`, then `podman system connection default agent-vm` on separate lines for PowerShell 5.1 compatibility), pass `-MachineName agent-vm` (or let `sandbox.ps1` auto-detect it). Inside `podman machine ssh &lt;vm&gt;`, disable `[automount]` and `[interop]`, then restart the VM (`podman machine stop &lt;vm&gt;` followed by `podman machine start &lt;vm&gt;`) and verify `mountpoint /mnt/c` reports `not a mountpoint`.
 
 ### Gate 3: NVIDIA GPU CDI Setup (ONLY if Phase 0 `nvidia-smi` succeeded)
 - If Phase 0 showed no NVIDIA GPU, **skip Gate 3 completely** and use `USE_GPU=0` / `-CpuOnly` from now on.
@@ -45868,9 +45966,9 @@ Run each gate **in order**, checking whether it is already done before asking th
 Run these checks in **Windows PowerShell** so duplicate keys/config entries never happen:
 1. Check if the dedicated private key already exists (`Test-Path &quot;$HOME\.ssh\wsl2_podman_box_ed25519&quot;` for Path A, or `win11_podman_box_ed25519` for Path B).
    - If missing, either ask the user to run `ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\wsl2_podman_box_ed25519&quot; -C &quot;WSL2-Podman-Box&quot;` (telling them they can press Enter twice for no passphrase or set one), or confirm before generating cleanly.
-2. Pipe **ONLY `.pub`** with clean LF endings to Podman secret:
-   - Path A: `wsl.exe -d &lt;DISTRO&gt; -- podman secret rm wsl2_podman_box_pubkey 2&gt;$null; (Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw).Replace(&quot;`r&quot;,&quot;&quot;) | wsl.exe -d &lt;DISTRO&gt; -- podman secret create wsl2_podman_box_pubkey -`
-   - Path B: `podman secret rm win11_podman_box_pubkey 2&gt;$null; (Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw).Replace(&quot;`r&quot;,&quot;&quot;) | podman secret create win11_podman_box_pubkey -`
+2. Pipe **ONLY `.pub`** with clean LF endings (stripped on the Linux side via `tr -d \\015` so PowerShell 5.1 never re-adds `\r\n`) to Podman secret (run `podman secret rm &lt;name&gt;` first only if replacing an existing secret):
+   - Path A: `Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d &lt;DISTRO&gt; -- sh -c &#x27;tr -d \\015 | podman secret create wsl2_podman_box_pubkey -&#x27;`
+   - Path B: `Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw | podman machine ssh -- &#x27;tr -d \\015 | podman secret create win11_podman_box_pubkey -&#x27;`
 3. **Check `~/.ssh/config` BEFORE appending** (`Select-String -Path &quot;$HOME\.ssh\config&quot; -Pattern &quot;Host WSL2-Podman-Box&quot;` — only append the `Host ...` block if absent, always ensuring `ForwardAgent no`, `IdentitiesOnly yes`, `UserKnownHostsFile ~/.ssh/known_hosts_...`, `StrictHostKeyChecking accept-new`).
 
 ### Gate 6: Launch Container &amp; Run Automated Security Verification
@@ -45965,13 +46063,13 @@ Write-Host &quot;Target WSL2 distro: $Distro&quot;
 # ---------------------------------------------------------------------------
 Show-StepHeader 1 &quot;Isolate WSL2 (Hide C:\) &amp; Verify Rootless Podman&quot; &quot;Disabling [automount] and [interop] in /etc/wsl.conf guarantees prompt-injected code inside Linux can never read C:\Users or launch Windows .exe programs.&quot;
 
-$s1Out = ((&amp; wsl.exe -d $Distro -- sh -c &#x27;echo MNT_C=$(mountpoint -q /mnt/c 2&gt;/dev/null &amp;&amp; echo yes || echo no); echo SYSTEMD=$([ &quot;$(ps -p 1 -o comm= 2&gt;/dev/null)&quot; = &quot;systemd&quot; ] &amp;&amp; echo yes || echo no); echo PODMAN=$(command -v podman &gt;/dev/null 2&gt;&amp;1 &amp;&amp; podman info --format &quot;{{.Host.Security.Rootless}}&quot; 2&gt;/dev/null || echo missing); echo ACL=$(command -v setfacl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; echo yes || echo no)&#x27;) -join &quot;`n&quot;)
+$s1Out = ((&amp; wsl.exe -d $Distro -- sh -c &#x27;mountpoint -q /mnt/c &amp;&amp; echo MNT_C=yes || echo MNT_C=no; p1=$(ps -p 1 -o comm=); case $p1 in systemd) echo SYSTEMD=yes;; *) echo SYSTEMD=no;; esac; command -v podman &gt;/dev/null &amp;&amp; echo PODMAN=$(podman info --format {{.Host.Security.Rootless}}) || echo PODMAN=missing; command -v setfacl &gt;/dev/null &amp;&amp; echo ACL=yes || echo ACL=no&#x27;) -join &quot;`n&quot;)
 Write-Host &quot;  Current checks:`n$s1Out&quot;
 
 if ($s1Out -match &#x27;MNT_C=yes&#x27; -or $s1Out -match &#x27;SYSTEMD=no&#x27; -or $s1Out -match &#x27;PODMAN=missing&#x27; -or $s1Out -notmatch &#x27;PODMAN=true&#x27;) {
     Write-Host &quot;&quot;
     Write-Host &quot;Action needed inside your Ubuntu WSL2 terminal (requires your Linux sudo password):&quot; -ForegroundColor Yellow
-    Write-Host &quot;  1. Check &#x27;cat /etc/wsl.conf 2&gt;/dev/null&#x27; first so [boot] is not duplicated.&quot;
+    Write-Host &quot;  1. Check &#x27;[ -f /etc/wsl.conf ] &amp;&amp; cat /etc/wsl.conf&#x27; first so [boot] is not duplicated.&quot;
     Write-Host &quot;  2. Ensure /etc/wsl.conf sets: [boot] systemd=true, [automount] enabled=false, [interop] enabled=false &amp; appendWindowsPath=false.&quot;
     Write-Host &quot;  3. Run: sudo apt-get update &amp;&amp; sudo apt-get install -y podman openssh-client acl&quot;
     Write-Host &quot;  4. Back in PowerShell, run: wsl --shutdown   (restarts WSL2 cleanly), then re-run .\setup-win11.ps1&quot;
@@ -46012,15 +46110,20 @@ Show-StepHeader 3 &quot;Stage Recipe Files &amp; Build Image&quot; &quot;We stre
 if (Confirm-Step &quot;Copy recipe files to ~/agent-sandbox in $Distro and run check + build?&quot;) {
     if ($DryRun) {
         Write-Host &quot;[DryRun] wsl -d $Distro -- mkdir -p ~/agent-sandbox&quot;
-        Write-Host &quot;[DryRun] cmd /c `&quot;tar --exclude=keys --exclude=docs --exclude=.git -cf - -C `&quot;$ScriptDir`&quot; . | wsl -d $Distro -- tar -xf - -C ~/agent-sandbox`&quot;&quot;
-        Write-Host &quot;[DryRun] wsl -d $Distro -- bash -lc &#x27;cd ~/agent-sandbox &amp;&amp; sed -i \&quot;s/\r$//\&quot; *.sh proxy/*.sh &amp;&amp; chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh &amp;&amp; ./sandbox.sh check&#x27;&quot;
+        Write-Host &quot;[DryRun] Push-Location &#x27;$ScriptDir&#x27;; cmd /c &#x27;tar --exclude=keys --exclude=docs --exclude=.git -cf - . | wsl -d $Distro -- tar -xf - -C ~/agent-sandbox&#x27;&quot;
+        Write-Host &quot;[DryRun] wsl -d $Distro -- bash -lc &#x27;cd ~/agent-sandbox &amp;&amp; for f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f `$f ] &amp;&amp; tr -d \\015 &lt; `$f &gt; `$f.lf &amp;&amp; mv `$f.lf `$f; done &amp;&amp; chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh &amp;&amp; ./sandbox.sh check&#x27;&quot;
         if (-not $SkipBuild) { Write-Host &quot;[DryRun] wsl -d $Distro -- bash -lc &#x27;cd ~/agent-sandbox &amp;&amp; ./sandbox.sh build&#x27;&quot; }
     } else {
         &amp; wsl.exe -d $Distro -- mkdir -p ~/agent-sandbox
         if ($LASTEXITCODE -ne 0) { throw &quot;Failed to create ~/agent-sandbox in $Distro.&quot; }
-        &amp; cmd /c &quot;tar --exclude=keys --exclude=docs --exclude=.git -cf - -C `&quot;$ScriptDir`&quot; . | wsl -d $Distro -- tar -xf - -C ~/agent-sandbox&quot;
+        Push-Location -LiteralPath $ScriptDir
+        try {
+            &amp; cmd /c &quot;tar --exclude=keys --exclude=docs --exclude=.git -cf - . | wsl -d $Distro -- tar -xf - -C ~/agent-sandbox&quot;
+        } finally {
+            Pop-Location
+        }
         if ($LASTEXITCODE -ne 0) { throw &quot;tar staging into $Distro failed (exit $LASTEXITCODE).&quot; }
-        &amp; wsl.exe -d $Distro -- bash -lc &#x27;cd ~/agent-sandbox &amp;&amp; sed -i &quot;s/\r$//&quot; *.sh proxy/*.sh &amp;&amp; chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh &amp;&amp; ./sandbox.sh check&#x27;
+        &amp; wsl.exe -d $Distro -- bash -lc &#x27;cd ~/agent-sandbox &amp;&amp; for f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f $f ] &amp;&amp; tr -d \\015 &lt; $f &gt; $f.lf &amp;&amp; mv $f.lf $f; done &amp;&amp; chmod +x entrypoint.sh sandbox.sh bwrap-sandbox.sh proxy/*.sh &amp;&amp; ./sandbox.sh check&#x27;
         if ($LASTEXITCODE -ne 0) { throw &quot;./sandbox.sh check reported failures.&quot; }
         if (-not $SkipBuild) {
             Write-Host &quot;  Building Ubuntu 26.04 container image (first run downloads ~1-2 GB and takes 3-8 minutes)...&quot; -ForegroundColor Cyan
@@ -46053,9 +46156,12 @@ if (Confirm-Step &quot;Configure Windows SSH key ($keyPath), Podman secret, and 
             Write-Host &quot;  [OK] Existing SSH keypair preserved: $keyPath&quot;
         }
 
-        &amp; wsl.exe -d $Distro -- podman secret rm wsl2_podman_box_pubkey 2&gt;$null | Out-Null
-        $cleanPub = ((Get-Content -LiteralPath $pubPath -Raw).Replace(&quot;`r&quot;, &quot;&quot;))
-        $cleanPub | &amp; wsl.exe -d $Distro -- podman secret create wsl2_podman_box_pubkey -
+        &amp; wsl.exe -d $Distro -- podman secret exists wsl2_podman_box_pubkey 2&gt;$null
+        if ($LASTEXITCODE -eq 0) {
+            &amp; wsl.exe -d $Distro -- podman secret rm wsl2_podman_box_pubkey | Out-Null
+        }
+        $pubContent = Get-Content -LiteralPath $pubPath -Raw
+        $pubContent | &amp; wsl.exe -d $Distro -- sh -c &#x27;tr -d \\015 | podman secret create wsl2_podman_box_pubkey -&#x27;
         if ($LASTEXITCODE -ne 0) { throw &quot;Failed to register Podman secret wsl2_podman_box_pubkey.&quot; }
 
         if (-not (Test-Path -LiteralPath $cfgPath)) { New-Item -ItemType File -Path $cfgPath | Out-Null }
@@ -46329,7 +46435,11 @@ case &quot;$-&quot; in
         _sbx_win=&quot;C:\ hidden&quot;
         [ -d /mnt/c ] &amp;&amp; _sbx_win=&quot;WARNING: /mnt/c present&quot;
         _sbx_net=&quot;direct&quot;
-        [ -n &quot;${SANDBOX_PROXY:-${http_proxy:-}}&quot; ] &amp;&amp; _sbx_net=&quot;Squid proxy&quot;
+        if ! awk &#x27;NR&gt;2 &amp;&amp; $1 !~ /^lo:/ {found=1} END {exit !found}&#x27; /proc/net/dev 2&gt;/dev/null; then
+            _sbx_net=&quot;air-gapped (offline)&quot;
+        elif [ -n &quot;${SANDBOX_PROXY:-${http_proxy:-}}&quot; ]; then
+            _sbx_net=&quot;Squid proxy&quot;
+        fi
         printf &#x27;[Sandbox] %s | %s | %s | Net: %s\n&#x27; &quot;$_sbx_mode&quot; &quot;$_sbx_gpu&quot; &quot;$_sbx_win&quot; &quot;$_sbx_net&quot;
         unset _sbx_mode _sbx_gpu _sbx_win _sbx_net
         ;;
@@ -46413,7 +46523,7 @@ if [ &quot;$(id -u)&quot; -ne 0 ]; then
     if ! ensure_agent_dirs 2&gt;/dev/null; then
         echo &quot;ERROR: Cannot initialize ${AGENT_HOME} directories as UID $(id -u).&quot; &gt;&amp;2
         echo &quot;If this Named Volume was imported from a backup or previously used with different ownership, fix it once:&quot; &gt;&amp;2
-        echo &quot;  podman run --rm --user 0 -v &lt;volume&gt;:/home/${AGENT_USER} localhost/agent-sandbox:latest chown -R ${AGENT_USER}:${AGENT_USER} /home/${AGENT_USER}&quot; &gt;&amp;2
+        echo &quot;  podman run --rm --entrypoint \&quot;\&quot; --user 0 -v &lt;volume&gt;:/home/${AGENT_USER} localhost/agent-sandbox:latest chown -R ${AGENT_USER}:${AGENT_USER} /home/${AGENT_USER}&quot; &gt;&amp;2
         exit 1
     fi
 
@@ -46797,7 +46907,7 @@ start_proxy() {
     fi
     podman start &quot;${PROXY_NAME}&quot; &gt;/dev/null
     if podman exec &quot;${PROXY_NAME}&quot; test -f /run/squid/squid.pid &gt;/dev/null 2&gt;&amp;1; then
-        podman exec &quot;${PROXY_NAME}&quot; reload-allowlist.sh &gt;/dev/null || true
+        podman exec &quot;${PROXY_NAME}&quot; reload-allowlist.sh || echo &quot;WARNING: reload-allowlist.sh failed in ${PROXY_NAME}; check allowed-domains.txt syntax.&quot; &gt;&amp;2
     fi
 }
 
@@ -46866,11 +46976,11 @@ run_box() {
     if [ -n &quot;${IO_DIR}&quot; ]; then
         mkdir -p &quot;${IO_DIR}&quot; &amp;&amp; chmod 700 &quot;${IO_DIR}&quot;
         mkdir -p &quot;${IO_DIR}/input&quot; &quot;${IO_DIR}/output&quot;
-        podman unshare chown &quot;${AGENT_UID}:${AGENT_UID}&quot; &quot;${IO_DIR}/output&quot; 2&gt;/dev/null || true
-        podman unshare chmod 777 &quot;${IO_DIR}/output&quot; 2&gt;/dev/null || true
+        podman unshare chown &quot;${AGENT_UID}:${AGENT_UID}&quot; &quot;${IO_DIR}/output&quot; || echo &quot;WARNING: podman unshare chown failed on ${IO_DIR}/output&quot; &gt;&amp;2
+        podman unshare chmod 777 &quot;${IO_DIR}/output&quot; || echo &quot;WARNING: podman unshare chmod failed on ${IO_DIR}/output&quot; &gt;&amp;2
         if command -v setfacl &gt;/dev/null 2&gt;&amp;1; then
-            podman unshare setfacl -m &quot;u:0:rwx,u:${AGENT_UID}:rwx,m::rwx&quot; &quot;${IO_DIR}/output&quot; 2&gt;/dev/null || true
-            podman unshare setfacl -d -m &quot;u:0:rwx,u:${AGENT_UID}:rwx,m::rwx,o::rwx&quot; &quot;${IO_DIR}/output&quot; 2&gt;/dev/null || true
+            podman unshare setfacl -m &quot;u:0:rwx,u:${AGENT_UID}:rwx,m::rwx&quot; &quot;${IO_DIR}/output&quot; || echo &quot;WARNING: setfacl failed on ${IO_DIR}/output&quot; &gt;&amp;2
+            podman unshare setfacl -d -m &quot;u:0:rwx,u:${AGENT_UID}:rwx,m::rwx,o::rwx&quot; &quot;${IO_DIR}/output&quot; || echo &quot;WARNING: default setfacl failed on ${IO_DIR}/output&quot; &gt;&amp;2
         fi
         args+=(
             -v &quot;${IO_DIR}/input:/home/${AGENT_USER}/input:ro,z,nosuid,nodev&quot;
@@ -46931,10 +47041,17 @@ check_host() {
         else
             _pass &quot;Windows C:\\ drive (/mnt/c) is not mounted&quot;
         fi
-        if [ -f /etc/wsl.conf ] &amp;&amp; grep -qiE &#x27;^\s*enabled\s*=\s*false&#x27; /etc/wsl.conf; then
-            _pass &quot;/etc/wsl.conf contains isolation flags&quot;
+        if [ -f /etc/wsl.conf ] &amp;&amp; awk &#x27;
+            /^\[/ { sect=tolower($0); sub(/\r$/, &quot;&quot;, sect) }
+            /^[[:space:]]*enabled[[:space:]]*=[[:space:]]*false/ {
+                if (sect ~ /^\[automount\]/) am=1
+                if (sect ~ /^\[interop\]/) io=1
+            }
+            END { exit !(am &amp;&amp; io) }
+        &#x27; /etc/wsl.conf; then
+            _pass &quot;/etc/wsl.conf disables both [automount] and [interop]&quot;
         else
-            _warn &quot;/etc/wsl.conf may be missing [automount]/[interop] enabled = false&quot;
+            _warn &quot;/etc/wsl.conf is missing [automount] or [interop] enabled = false&quot;
         fi
     else
         _pass &quot;Environment: Native Linux host&quot;
@@ -47184,6 +47301,12 @@ case &quot;${cmd}&quot; in
                 echo &quot;WARNING: Existing &#x27;${BOX_NAME}&#x27; is Level 1; HARDENED=1 requires recreating the container shell: HARDENED=1 ./sandbox.sh reset&quot; &gt;&amp;2
             elif [ &quot;${HARDENED}&quot; = &quot;0&quot; ] &amp;&amp; [ &quot;${existing_ro}&quot; = &quot;true&quot; ]; then
                 echo &quot;WARNING: Existing &#x27;${BOX_NAME}&#x27; is Level 2 Hardened; switching back to Level 1 requires: ./sandbox.sh reset&quot; &gt;&amp;2
+            fi
+            existing_netmode=&quot;$(podman inspect -f &#x27;{{.HostConfig.NetworkMode}}&#x27; &quot;${BOX_NAME}&quot; 2&gt;/dev/null || true)&quot;
+            if [ &quot;${OFFLINE}&quot; = &quot;1&quot; ] &amp;&amp; [ &quot;${existing_netmode}&quot; != &quot;none&quot; ]; then
+                echo &quot;WARNING: Existing &#x27;${BOX_NAME}&#x27; has networking enabled; OFFLINE=1 requires recreating: OFFLINE=1 HARDENED=1 ./sandbox.sh reset (or ./sandbox.sh mode offline)&quot; &gt;&amp;2
+            elif [ &quot;${OFFLINE}&quot; = &quot;0&quot; ] &amp;&amp; [ &quot;${existing_netmode}&quot; = &quot;none&quot; ]; then
+                echo &quot;WARNING: Existing &#x27;${BOX_NAME}&#x27; is Level 3 Air-Gapped (--network none); re-enabling network requires: ./sandbox.sh reset (or ./sandbox.sh mode ...)&quot; &gt;&amp;2
             fi
             existing_nets=&quot;$(podman inspect -f &#x27;{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}&#x27; &quot;${BOX_NAME}&quot; 2&gt;/dev/null || true)&quot;
             if [[ &quot; ${existing_nets} &quot; == *&quot; ${NET_NAME} &quot;* ]]; then
@@ -47483,7 +47606,16 @@ function Start-ProxyContainer {
         $envLines = (&amp; podman inspect --format &#x27;{{range .Config.Env}}{{println .}}{{end}}&#x27; $ProxyName 2&gt;$null)
         $targetPortLine = ($envLines | Where-Object { $_ -like &quot;SSH_TARGET_PORT=*&quot; } | Select-Object -First 1)
         $currentTargetPort = if ($targetPortLine) { (&quot;$targetPortLine&quot; -replace &#x27;^SSH_TARGET_PORT=&#x27;, &#x27;&#x27;).Trim() } else { &quot;22&quot; }
-        $currentHostPort = ((&amp; podman inspect --format &#x27;{{range $k,$v := .HostConfig.PortBindings}}{{if eq $k &quot;2222/tcp&quot;}}{{(index $v 0).HostPort}}{{end}}{{end}}&#x27; $ProxyName 2&gt;$null) -join &quot;&quot;).Trim()
+        $pbJson = ((&amp; podman inspect --format &#x27;{{json .HostConfig.PortBindings}}&#x27; $ProxyName 2&gt;$null) -join &quot;&quot;)
+        $currentHostPort = &quot;&quot;
+        if ($pbJson) {
+            try {
+                $pbObj = $pbJson | ConvertFrom-Json
+                if ($pbObj.&#x27;2222/tcp&#x27; -and $pbObj.&#x27;2222/tcp&#x27;.Count -gt 0) {
+                    $currentHostPort = &quot;$($pbObj.&#x27;2222/tcp&#x27;[0].HostPort)&quot;.Trim()
+                }
+            } catch { }
+        }
         if ($currentTargetPort -ne &quot;$TargetBoxPort&quot; -or ($currentHostPort -and $currentHostPort -ne &quot;$SshPort&quot;)) {
             Write-Host &quot;Recreating $ProxyName so SSH forwards 127.0.0.1:$SshPort -&gt; target port $TargetBoxPort...&quot;
             Invoke-PodmanQuiet @(&quot;rm&quot;, &quot;-f&quot;, $ProxyName) | Out-Null
@@ -47516,7 +47648,8 @@ function Start-ProxyContainer {
     podman start $ProxyName | Out-Null
     if ($LASTEXITCODE -ne 0) { throw &quot;podman start failed for $ProxyName (exit $LASTEXITCODE).&quot; }
     if ((Invoke-PodmanQuiet @(&quot;exec&quot;, $ProxyName, &quot;test&quot;, &quot;-f&quot;, &quot;/run/squid/squid.pid&quot;)) -eq 0) {
-        Invoke-PodmanQuiet @(&quot;exec&quot;, $ProxyName, &quot;reload-allowlist.sh&quot;) | Out-Null
+        &amp; podman exec $ProxyName reload-allowlist.sh
+        if ($LASTEXITCODE -ne 0) { Write-Warning &quot;Squid reload-allowlist.sh failed (exit $LASTEXITCODE); check allowed-domains.txt syntax.&quot; }
     }
 }
 
@@ -47586,8 +47719,9 @@ function Start-NewBox {
     if ($IoDir) {
         if ($IoDir -match &#x27;[&quot;`\r\n]&#x27;) { throw &quot;Invalid characters in -IoDir.&quot; }
         if ($IoDir.StartsWith(&quot;/&quot;)) {
-            $aclCmd = &quot;mkdir -p &#x27;$IoDir/input&#x27; &#x27;$IoDir/output&#x27; &amp;&amp; chmod 700 &#x27;$IoDir&#x27; &amp;&amp; podman unshare chown ${AgentUid}:${AgentUid} &#x27;$IoDir/output&#x27; &amp;&amp; podman unshare chmod 777 &#x27;$IoDir/output&#x27; &amp;&amp; (command -v setfacl &gt;/dev/null 2&gt;&amp;1 &amp;&amp; podman unshare setfacl -m u:0:rwx,u:${AgentUid}:rwx,m::rwx &#x27;$IoDir/output&#x27; &amp;&amp; podman unshare setfacl -d -m u:0:rwx,u:${AgentUid}:rwx,m::rwx,o::rwx &#x27;$IoDir/output&#x27; || true)&quot;
-            Invoke-MachineSsh -TargetMachine $activeMachine -RemoteCommand $aclCmd | Out-Null
+            $aclCmd = &quot;mkdir -p &#x27;$IoDir/input&#x27; &#x27;$IoDir/output&#x27; &amp;&amp; chmod 700 &#x27;$IoDir&#x27; &amp;&amp; podman unshare chown ${AgentUid}:${AgentUid} &#x27;$IoDir/output&#x27; &amp;&amp; podman unshare chmod 777 &#x27;$IoDir/output&#x27; &amp;&amp; { if command -v setfacl &gt;/dev/null 2&gt;&amp;1; then podman unshare setfacl -m u:0:rwx,u:${AgentUid}:rwx,m::rwx &#x27;$IoDir/output&#x27; &amp;&amp; podman unshare setfacl -d -m u:0:rwx,u:${AgentUid}:rwx,m::rwx,o::rwx &#x27;$IoDir/output&#x27;; fi; }&quot;
+            if ($activeMachine) { &amp; podman machine ssh $activeMachine $aclCmd } else { &amp; podman machine ssh $aclCmd }
+            if ($LASTEXITCODE -ne 0) { Write-Warning &quot;IO_DIR permission/ACL setup in Podman VM returned exit $LASTEXITCODE for $IoDir/output.&quot; }
             $args += @(&quot;-v&quot;, &quot;${IoDir}/input:/home/${AgentUser}/input:ro,z,nosuid,nodev&quot;, &quot;-v&quot;, &quot;${IoDir}/output:/home/${AgentUser}/output:rw,z,nosuid,nodev&quot;)
         } else {
             Write-Warning &quot;Mounting a Windows host path ($IoDir) requires [automount] enabled in your Podman VM (omitting &#x27;:z&#x27; on Windows/9p mounts). For zero-C:\ isolation, pass a VM-local path like -IoDir /home/user/sandbox-io.&quot;
@@ -47891,6 +48025,12 @@ switch ($Action) {
                 Write-Warning &quot;Existing &#x27;$BoxName&#x27; is Level 1; -Hardened requires recreating the container shell: .\sandbox.ps1 reset -Hardened&quot;
             } elseif (-not $Hardened -and $existingRo -eq &quot;true&quot;) {
                 Write-Warning &quot;Existing &#x27;$BoxName&#x27; is Level 2 Hardened; switching back to Level 1 requires: .\sandbox.ps1 reset&quot;
+            }
+            $existingNetMode = ((&amp; podman inspect -f &#x27;{{.HostConfig.NetworkMode}}&#x27; $BoxName 2&gt;$null) -join &quot;&quot;).Trim()
+            if ($Offline -and $existingNetMode -ne &quot;none&quot;) {
+                Write-Warning &quot;Existing &#x27;$BoxName&#x27; has networking enabled; -Offline requires recreating: .\sandbox.ps1 reset -Hardened -Offline (or .\sandbox.ps1 mode offline)&quot;
+            } elseif (-not $Offline -and $existingNetMode -eq &quot;none&quot;) {
+                Write-Warning &quot;Existing &#x27;$BoxName&#x27; is Level 3 Air-Gapped (--network none); re-enabling network requires: .\sandbox.ps1 reset (or .\sandbox.ps1 mode ...)&quot;
             }
             $existingNets = ((&amp; podman inspect -f &#x27;{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}&#x27; $BoxName 2&gt;$null) -join &quot;&quot;)
             if (&quot;$existingNets&quot; -match &quot;(^|\s)$([regex]::Escape($NetName))(\s|$)&quot;) {
@@ -48489,53 +48629,57 @@ echo &quot;Validated and reloaded Squid allowlist from ${SRC}.&quot;
 
 <details class="file-card">
   <summary>
-    <span class="fc-title"><code>proxy-config/profiles/core.txt</code> — Modular Squid profile: core Ubuntu, PyPI, GitHub, Google, PyTorch, NVIDIA</span>
+    <span class="fc-title"><code>proxy-config/profiles/core.txt</code> — Modular Squid profile: Ubuntu, GitHub, PyPI, uv/Astral, Google/Antigravity</span>
     <span class="fc-actions" onclick="event.stopPropagation()">
       <button class="mini-btn" type="button" onclick="copySiblingCode(this)">Copy</button>
       <button class="mini-btn primary" type="button" onclick="downloadSiblingCode(this, 'profile-core.txt')">Download</button>
     </span>
   </summary>
-  <pre class="file-pre"><code># Core OS, GitHub, PyPI, Google/Antigravity, PyTorch &amp; NVIDIA domains
+  <pre class="file-pre"><code># Core OS, GitHub, PyPI, uv/Astral &amp; Google/Antigravity domains
 .ubuntu.com
 .github.com
 .githubusercontent.com
 .pypi.org
 .pythonhosted.org
+.astral.sh
 .googleapis.com
 .google.com
 .gstatic.com
 .gvt1.com
-.pytorch.org
-.nvidia.com
 </code></pre>
 </details>
 
 <details class="file-card">
   <summary>
-    <span class="fc-title"><code>proxy-config/profiles/bio.txt</code> — Modular Squid profile: pixi, Anaconda, bioconda, R, Bioconductor</span>
+    <span class="fc-title"><code>proxy-config/profiles/bio.txt</code> — Modular Squid profile: Bioconda, Pixi, R, Bioconductor, NCBI, UniProt, RCSB</span>
     <span class="fc-actions" onclick="event.stopPropagation()">
       <button class="mini-btn" type="button" onclick="copySiblingCode(this)">Copy</button>
       <button class="mini-btn primary" type="button" onclick="downloadSiblingCode(this, 'profile-bio.txt')">Download</button>
     </span>
   </summary>
-  <pre class="file-pre"><code># Bioinformatics / Conda / Pixi / R domains
+  <pre class="file-pre"><code># Bioinformatics, Conda, Pixi, R &amp; Biological Database domains
 .prefix.dev
 .anaconda.org
 .bioconda.github.io
 .r-project.org
 .bioconductor.org
+.ncbi.nlm.nih.gov
+.uniprot.org
+.rcsb.org
 </code></pre>
 </details>
 
 <details class="file-card">
   <summary>
-    <span class="fc-title"><code>proxy-config/profiles/ml.txt</code> — Modular Squid profile: HuggingFace Hub &amp; model CDN</span>
+    <span class="fc-title"><code>proxy-config/profiles/ml.txt</code> — Modular Squid profile: PyTorch, NVIDIA CUDA &amp; HuggingFace Hub</span>
     <span class="fc-actions" onclick="event.stopPropagation()">
       <button class="mini-btn" type="button" onclick="copySiblingCode(this)">Copy</button>
       <button class="mini-btn primary" type="button" onclick="downloadSiblingCode(this, 'profile-ml.txt')">Download</button>
     </span>
   </summary>
-  <pre class="file-pre"><code># Machine learning weights &amp; HuggingFace Hub domains
+  <pre class="file-pre"><code># Machine learning frameworks, CUDA wheels &amp; HuggingFace Hub domains
+.pytorch.org
+.nvidia.com
 .huggingface.co
 .hf.co
 .xethub.hf.co
@@ -48811,70 +48955,6 @@ function filterGlossary(q) {
   document.querySelectorAll('#glossary-list .g-item').forEach(el => {
     el.style.display = (!needle || el.dataset.term.includes(needle)) ? '' : 'none';
   });
-}
-
-const wizState = { path: 'wsl2', gpu: 'auto', level: 'l1', mode: 'gui' };
-function setWiz(group, val, btn) {
-  wizState[group] = val;
-  btn.closest('.wiz-pills').querySelectorAll('.wiz-pill').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  updateWizard();
-}
-function updateWizard() {
-  const { path, gpu, level, mode } = wizState;
-  const langEl = document.getElementById('wiz-lang');
-  const cmdEl = document.getElementById('wiz-cmd');
-  const sumEl = document.getElementById('wiz-summary-text');
-  if (path === 'bwrap') {
-    langEl.textContent = 'bash (Ubuntu WSL2 — 2-Minute Folder Jail)';
-    const gFlag = gpu === 'off' ? '' : ' --gpu';
-    const nFlag = (level === 'l3' || mode === 'cli') && level === 'l3' ? ' --offline' : '';
-    sumEl.textContent = 'Fast 2-minute CLI folder jail (no container build, no sudo, CLI-only, shares host WSL2 packages).';
-    cmdEl.textContent =
-`sudo apt-get update && sudo apt-get install -y bubblewrap
-cd ~/agent-sandbox && chmod +x bwrap-sandbox.sh
-./bwrap-sandbox.sh --check
-./bwrap-sandbox.sh --allow-host-bin${gFlag}${nFlag} --env ANTHROPIC_API_KEY ~/projects/my-analysis -- claude`;
-    return;
-  }
-  const isWin = (path === 'win11');
-  if (isWin) {
-    langEl.textContent = 'powershell (Windows 11 Podman Desktop)';
-    const gpuFlag = gpu === 'off' ? ' -CpuOnly' : (gpu === 'on' ? ' -Gpu on' : '');
-    const lvlFlag = level === 'l2' ? ' -Hardened' : (level === 'l3' ? ' -Hardened -Offline' : '');
-    const netFlag = level === 'l3' ? '' : (mode === 'proxy' ? ' -UseProxy -ProxyProfiles core,bio,ml,agents' : '');
-    const connectLine = level === 'l3'
-      ? 'podman exec -it -u agent Win11-Podman-Box bash'
-      : (mode === 'cli' ? 'ssh Win11-Podman-Box "tmux new -As work"' : '# Connect Desktop App Remote-SSH -> Win11-Podman-Box (/home/agent/workspace)');
-    sumEl.textContent = `Path B (${level.toUpperCase()}, GPU=${gpu}, ${level === 'l3' ? 'Air-Gapped' : (mode === 'proxy' ? 'Squid Profiles' : 'Direct Net')}). Manage purely from PowerShell.`;
-    cmdEl.textContent =
-`# Prerequisite once: run Section 8 Path B Steps B1 ([automount]=false) & B4 (SSH key + secret) first!
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-.\\sandbox.ps1 check
-.\\sandbox.ps1 build
-.\\sandbox.ps1 start${gpuFlag}${lvlFlag}${netFlag}
-.\\sandbox.ps1 audit
-${connectLine}`;
-  } else {
-    langEl.textContent = 'bash (Ubuntu WSL2 — Recommended)';
-    const envParts = [];
-    if (gpu === 'off') envParts.push('USE_GPU=0');
-    else if (gpu === 'on') envParts.push('USE_GPU=1');
-    if (level === 'l2' || level === 'l3') envParts.push('HARDENED=1');
-    if (level === 'l3') envParts.push('OFFLINE=1');
-    else if (mode === 'proxy') envParts.push('USE_PROXY=1', 'PROXY_PROFILES=core,bio,ml,agents');
-    const prefix = envParts.length ? envParts.join(' ') + ' ' : '';
-    const connectLine = level === 'l3'
-      ? 'podman exec -it -u agent WSL2-Podman-Box bash'
-      : (mode === 'cli' ? 'ssh WSL2-Podman-Box "tmux new -As work"' : '# Connect Desktop App Remote-SSH -> WSL2-Podman-Box (/home/agent/workspace)');
-    sumEl.textContent = `Path A Golden Path (${level.toUpperCase()}, GPU=${gpu}, ${level === 'l3' ? 'Air-Gapped' : (mode === 'proxy' ? 'Squid Profiles' : 'Direct Net')}). Zero Windows C:\\ mounts.`;
-    cmdEl.textContent =
-`cd ~/agent-sandbox
-./sandbox.sh check
-./sandbox.sh build
-${prefix}./sandbox.sh start && ./sandbox.sh audit
-${connectLine}`;
-  }
 }
 
 let lbScale = 1, lbPanX = 0, lbPanY = 0, dragging = false, dragStartX = 0, dragStartY = 0;

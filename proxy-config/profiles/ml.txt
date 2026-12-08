@@ -1,4 +1,6 @@
-# Machine learning weights & HuggingFace Hub domains
+# Machine learning frameworks, CUDA wheels & HuggingFace Hub domains
+.pytorch.org
+.nvidia.com
 .huggingface.co
 .hf.co
 .xethub.hf.co

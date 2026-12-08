@@ -188,7 +188,11 @@ case "$-" in
         _sbx_win="C:\ hidden"
         [ -d /mnt/c ] && _sbx_win="WARNING: /mnt/c present"
         _sbx_net="direct"
-        [ -n "${SANDBOX_PROXY:-${http_proxy:-}}" ] && _sbx_net="Squid proxy"
+        if ! awk 'NR>2 && $1 !~ /^lo:/ {found=1} END {exit !found}' /proc/net/dev 2>/dev/null; then
+            _sbx_net="air-gapped (offline)"
+        elif [ -n "${SANDBOX_PROXY:-${http_proxy:-}}" ]; then
+            _sbx_net="Squid proxy"
+        fi
         printf '[Sandbox] %s | %s | %s | Net: %s\n' "$_sbx_mode" "$_sbx_gpu" "$_sbx_win" "$_sbx_net"
         unset _sbx_mode _sbx_gpu _sbx_win _sbx_net
         ;;

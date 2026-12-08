@@ -171,7 +171,16 @@ function Start-ProxyContainer {
         $envLines = (& podman inspect --format '{{range .Config.Env}}{{println .}}{{end}}' $ProxyName 2>$null)
         $targetPortLine = ($envLines | Where-Object { $_ -like "SSH_TARGET_PORT=*" } | Select-Object -First 1)
         $currentTargetPort = if ($targetPortLine) { ("$targetPortLine" -replace '^SSH_TARGET_PORT=', '').Trim() } else { "22" }
-        $currentHostPort = ((& podman inspect --format '{{range $k,$v := .HostConfig.PortBindings}}{{if eq $k "2222/tcp"}}{{(index $v 0).HostPort}}{{end}}{{end}}' $ProxyName 2>$null) -join "").Trim()
+        $pbJson = ((& podman inspect --format '{{json .HostConfig.PortBindings}}' $ProxyName 2>$null) -join "")
+        $currentHostPort = ""
+        if ($pbJson) {
+            try {
+                $pbObj = $pbJson | ConvertFrom-Json
+                if ($pbObj.'2222/tcp' -and $pbObj.'2222/tcp'.Count -gt 0) {
+                    $currentHostPort = "$($pbObj.'2222/tcp'[0].HostPort)".Trim()
+                }
+            } catch { }
+        }
         if ($currentTargetPort -ne "$TargetBoxPort" -or ($currentHostPort -and $currentHostPort -ne "$SshPort")) {
             Write-Host "Recreating $ProxyName so SSH forwards 127.0.0.1:$SshPort -> target port $TargetBoxPort..."
             Invoke-PodmanQuiet @("rm", "-f", $ProxyName) | Out-Null
@@ -204,7 +213,8 @@ function Start-ProxyContainer {
     podman start $ProxyName | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "podman start failed for $ProxyName (exit $LASTEXITCODE)." }
     if ((Invoke-PodmanQuiet @("exec", $ProxyName, "test", "-f", "/run/squid/squid.pid")) -eq 0) {
-        Invoke-PodmanQuiet @("exec", $ProxyName, "reload-allowlist.sh") | Out-Null
+        & podman exec $ProxyName reload-allowlist.sh
+        if ($LASTEXITCODE -ne 0) { Write-Warning "Squid reload-allowlist.sh failed (exit $LASTEXITCODE); check allowed-domains.txt syntax." }
     }
 }
 
@@ -274,8 +284,9 @@ function Start-NewBox {
     if ($IoDir) {
         if ($IoDir -match '["`\r\n]') { throw "Invalid characters in -IoDir." }
         if ($IoDir.StartsWith("/")) {
-            $aclCmd = "mkdir -p '$IoDir/input' '$IoDir/output' && chmod 700 '$IoDir' && podman unshare chown ${AgentUid}:${AgentUid} '$IoDir/output' && podman unshare chmod 777 '$IoDir/output' && (command -v setfacl >/dev/null 2>&1 && podman unshare setfacl -m u:0:rwx,u:${AgentUid}:rwx,m::rwx '$IoDir/output' && podman unshare setfacl -d -m u:0:rwx,u:${AgentUid}:rwx,m::rwx,o::rwx '$IoDir/output' || true)"
-            Invoke-MachineSsh -TargetMachine $activeMachine -RemoteCommand $aclCmd | Out-Null
+            $aclCmd = "mkdir -p '$IoDir/input' '$IoDir/output' && chmod 700 '$IoDir' && podman unshare chown ${AgentUid}:${AgentUid} '$IoDir/output' && podman unshare chmod 777 '$IoDir/output' && { if command -v setfacl >/dev/null 2>&1; then podman unshare setfacl -m u:0:rwx,u:${AgentUid}:rwx,m::rwx '$IoDir/output' && podman unshare setfacl -d -m u:0:rwx,u:${AgentUid}:rwx,m::rwx,o::rwx '$IoDir/output'; fi; }"
+            if ($activeMachine) { & podman machine ssh $activeMachine $aclCmd } else { & podman machine ssh $aclCmd }
+            if ($LASTEXITCODE -ne 0) { Write-Warning "IO_DIR permission/ACL setup in Podman VM returned exit $LASTEXITCODE for $IoDir/output." }
             $args += @("-v", "${IoDir}/input:/home/${AgentUser}/input:ro,z,nosuid,nodev", "-v", "${IoDir}/output:/home/${AgentUser}/output:rw,z,nosuid,nodev")
         } else {
             Write-Warning "Mounting a Windows host path ($IoDir) requires [automount] enabled in your Podman VM (omitting ':z' on Windows/9p mounts). For zero-C:\ isolation, pass a VM-local path like -IoDir /home/user/sandbox-io."
@@ -579,6 +590,12 @@ switch ($Action) {
                 Write-Warning "Existing '$BoxName' is Level 1; -Hardened requires recreating the container shell: .\sandbox.ps1 reset -Hardened"
             } elseif (-not $Hardened -and $existingRo -eq "true") {
                 Write-Warning "Existing '$BoxName' is Level 2 Hardened; switching back to Level 1 requires: .\sandbox.ps1 reset"
+            }
+            $existingNetMode = ((& podman inspect -f '{{.HostConfig.NetworkMode}}' $BoxName 2>$null) -join "").Trim()
+            if ($Offline -and $existingNetMode -ne "none") {
+                Write-Warning "Existing '$BoxName' has networking enabled; -Offline requires recreating: .\sandbox.ps1 reset -Hardened -Offline (or .\sandbox.ps1 mode offline)"
+            } elseif (-not $Offline -and $existingNetMode -eq "none") {
+                Write-Warning "Existing '$BoxName' is Level 3 Air-Gapped (--network none); re-enabling network requires: .\sandbox.ps1 reset (or .\sandbox.ps1 mode ...)"
             }
             $existingNets = ((& podman inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' $BoxName 2>$null) -join "")
             if ("$existingNets" -match "(^|\s)$([regex]::Escape($NetName))(\s|$)") {

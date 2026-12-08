@@ -17,7 +17,7 @@ When a user clones or opens this repository on **Windows 11** and asks you to he
 
 - **Guide ONE step at a time.** Explain every command in 1 plain-English sentence before running it, and ask the user before running anything requiring Administrator/UAC, `sudo`, or `wsl --shutdown`.
 - **Start at Phase 0 (Read-Only Discovery):** Inspect `wsl --status`, `wsl -l -v`, `nvidia-smi`, `podman --version`, `ssh -V`, and `Get-ExecutionPolicy -List` first.
-- **Ask the 3 User Questions before modifying anything:**
+- **Ask the 3 User Questions before modifying anything** *(skip any already specified in the user's prompt)*:
   1. Desktop GUI container (Antigravity / Claude / OpenCode Desktop + CLI) vs quick CLI-only (`bwrap-sandbox.sh`)?
   2. **Path A** (Ubuntu WSL2 — recommended, `./sandbox.sh`, port `2222`) vs **Path B** (Windows 11 Podman Desktop, `.\sandbox.ps1`, port `2223`)?
   3. **Level 1 Standard** + Direct (`USE_PROXY=0`) vs **Level 2 Hardened** (`HARDENED=1`) and/or Squid domain allowlist (`USE_PROXY=1` + `PROXY_PROFILES`)?

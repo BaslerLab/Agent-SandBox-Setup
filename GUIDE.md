@@ -163,8 +163,9 @@ Prefer managing containers from Windows PowerShell & **Podman Desktop UI** (`Win
    podman system connection default agent-vm
    podman machine ssh agent-vm
    # Inside VM: append [automount]\nenabled = false and [interop]\nenabled = false\nappendWindowsPath = false to /etc/wsl.conf (preserving existing lines!), then:
-   podman machine stop agent-vm && podman machine start agent-vm
-   podman machine ssh agent-vm "ls -la /mnt"        # Must show no 'c'
+   podman machine stop agent-vm
+   podman machine start agent-vm
+   podman machine ssh agent-vm "mountpoint /mnt/c; ls -A /mnt/c"   # Expect 'not a mountpoint' & empty output
    ```
 2. **Optional GPU CDI inside Podman VM (Fedora-based):** Install `nvidia-container-toolkit` (`dnf install -y nvidia-container-toolkit`) and run `sudo mkdir -p /etc/cdi && sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml && sudo chmod 644 /etc/cdi/nvidia.yaml`.
 3. **Allow local script once & build:**
@@ -173,11 +174,11 @@ Prefer managing containers from Windows PowerShell & **Podman Desktop UI** (`Win
    .\sandbox.ps1 check
    .\sandbox.ps1 build
    ```
-4. **Windows SSH key + secret (clean LF, omit `-N '""'`):**
+4. **Windows SSH key + secret (clean LF stripped on Linux side, omit `-N '""'`):**
    ```powershell
    ssh-keygen -t ed25519 -f "$HOME\.ssh\win11_podman_box_ed25519" -C "Win11-Podman-Box"
-   podman secret rm win11_podman_box_pubkey 2>$null
-   (Get-Content "$HOME\.ssh\win11_podman_box_ed25519.pub" -Raw).Replace("`r","") | podman secret create win11_podman_box_pubkey -
+   podman secret ls   # Run 'podman secret rm win11_podman_box_pubkey' first only if replacing an existing key
+   Get-Content "$HOME\.ssh\win11_podman_box_ed25519.pub" -Raw | podman machine ssh -- 'tr -d \\015 | podman secret create win11_podman_box_pubkey -'
    # Add Host Win11-Podman-Box (HostName 127.0.0.1, Port 2223, User agent, ForwardAgent no, UserKnownHostsFile ~/.ssh/known_hosts_win11_podman_box) to $HOME\.ssh\config
    ```
 5. **Launch, switch modes, audit & export safely:**

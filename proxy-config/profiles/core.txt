@@ -1,12 +1,11 @@
-# Core OS, GitHub, PyPI, Google/Antigravity, PyTorch & NVIDIA domains
+# Core OS, GitHub, PyPI, uv/Astral & Google/Antigravity domains
 .ubuntu.com
 .github.com
 .githubusercontent.com
 .pypi.org
 .pythonhosted.org
+.astral.sh
 .googleapis.com
 .google.com
 .gstatic.com
 .gvt1.com
-.pytorch.org
-.nvidia.com

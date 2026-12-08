@@ -4,9 +4,10 @@ A hardened, rootless Linux sandbox for running AI coding assistants (**Antigravi
 
 ---
 
-## Fastest Start: Tell Your AI Agent to Clone & Guide You
+## Fastest Start: Interactive Setup Wizard or AI-Guided Clone
 
-Open your AI coding assistant on **Windows 11** and paste:
+- **Interactive Setup Wizard (Web UI — Transparent by Default):** Open **[https://baslerlab.github.io/Agent-SandBox-Setup/](https://baslerlab.github.io/Agent-SandBox-Setup/)** (or open [`docs/index.html`](docs/index.html) locally) — answer a few quick questions to get **only your exact step-by-step commands** with clear outputs, expandable explanations, and deep links into the full manual.
+- **Or Let Your AI Coding Agent Guide You:** Open your AI assistant on **Windows 11** and paste:
 
 ```text
 Clone https://github.com/BaslerLab/Agent-SandBox-Setup, read AGENTS.md and AGENT_SETUP_GUIDE.md, and guide me step-by-step through setting up the sandbox on my Windows 11 PC.
@@ -74,9 +75,9 @@ flowchart LR
 | [`bwrap-sandbox.sh`](bwrap-sandbox.sh) | Lightweight 2-minute Bubblewrap CLI folder jail for Ubuntu WSL2 |
 | [`Containerfile`](Containerfile) & [`entrypoint.sh`](entrypoint.sh) | Container image recipe and hardened SSH/workspace entrypoint |
 | [`proxy/`](proxy/) & [`proxy-config/`](proxy-config/) | Optional Squid egress allowlist container and modular domain profiles |
-| [`docs/`](docs/) | Standalone visual guides: HTML, Word (`.docx`), and PowerPoint (`.pptx`) |
+| [`docs/`](docs/) | Interactive Setup Wizard ([`docs/index.html`](docs/index.html)), Full Guide ([`Agent_Sandbox_Guide_Win11.html`](docs/Agent_Sandbox_Guide_Win11.html)), Word (`.docx`), & Slides (`.pptx`) |
 
-> **Live Interactive Setup Wizard (GitHub Pages):** Once GitHub Pages is enabled (**Settings → Pages → branch `main`, folder `/docs`**), **https://baslerlab.github.io/Agent-SandBox-Setup/** opens an **Interactive Setup Wizard** ([`docs/index.html`](docs/index.html)) that asks a few quick questions, shows only your exact commands (with expandable troubleshooting details), and links straight into sections of the full Reference Guide ([`docs/Agent_Sandbox_Guide_Win11.html`](docs/Agent_Sandbox_Guide_Win11.html)).
+> **Live Interactive Setup Wizard (GitHub Pages):** **https://baslerlab.github.io/Agent-SandBox-Setup/** opens the Interactive Setup Wizard ([`docs/index.html`](docs/index.html)) directly, linking straight into sections of [`docs/Agent_Sandbox_Guide_Win11.html`](docs/Agent_Sandbox_Guide_Win11.html). *(Enable under GitHub **Settings → Pages → branch `main`, folder `/docs`**.)*
 
 ---
 

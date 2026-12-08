@@ -166,7 +166,7 @@ start_proxy() {
     fi
     podman start "${PROXY_NAME}" >/dev/null
     if podman exec "${PROXY_NAME}" test -f /run/squid/squid.pid >/dev/null 2>&1; then
-        podman exec "${PROXY_NAME}" reload-allowlist.sh >/dev/null || true
+        podman exec "${PROXY_NAME}" reload-allowlist.sh || echo "WARNING: reload-allowlist.sh failed in ${PROXY_NAME}; check allowed-domains.txt syntax." >&2
     fi
 }
 
@@ -235,11 +235,11 @@ run_box() {
     if [ -n "${IO_DIR}" ]; then
         mkdir -p "${IO_DIR}" && chmod 700 "${IO_DIR}"
         mkdir -p "${IO_DIR}/input" "${IO_DIR}/output"
-        podman unshare chown "${AGENT_UID}:${AGENT_UID}" "${IO_DIR}/output" 2>/dev/null || true
-        podman unshare chmod 777 "${IO_DIR}/output" 2>/dev/null || true
+        podman unshare chown "${AGENT_UID}:${AGENT_UID}" "${IO_DIR}/output" || echo "WARNING: podman unshare chown failed on ${IO_DIR}/output" >&2
+        podman unshare chmod 777 "${IO_DIR}/output" || echo "WARNING: podman unshare chmod failed on ${IO_DIR}/output" >&2
         if command -v setfacl >/dev/null 2>&1; then
-            podman unshare setfacl -m "u:0:rwx,u:${AGENT_UID}:rwx,m::rwx" "${IO_DIR}/output" 2>/dev/null || true
-            podman unshare setfacl -d -m "u:0:rwx,u:${AGENT_UID}:rwx,m::rwx,o::rwx" "${IO_DIR}/output" 2>/dev/null || true
+            podman unshare setfacl -m "u:0:rwx,u:${AGENT_UID}:rwx,m::rwx" "${IO_DIR}/output" || echo "WARNING: setfacl failed on ${IO_DIR}/output" >&2
+            podman unshare setfacl -d -m "u:0:rwx,u:${AGENT_UID}:rwx,m::rwx,o::rwx" "${IO_DIR}/output" || echo "WARNING: default setfacl failed on ${IO_DIR}/output" >&2
         fi
         args+=(
             -v "${IO_DIR}/input:/home/${AGENT_USER}/input:ro,z,nosuid,nodev"
@@ -300,10 +300,17 @@ check_host() {
         else
             _pass "Windows C:\\ drive (/mnt/c) is not mounted"
         fi
-        if [ -f /etc/wsl.conf ] && grep -qiE '^\s*enabled\s*=\s*false' /etc/wsl.conf; then
-            _pass "/etc/wsl.conf contains isolation flags"
+        if [ -f /etc/wsl.conf ] && awk '
+            /^\[/ { sect=tolower($0); sub(/\r$/, "", sect) }
+            /^[[:space:]]*enabled[[:space:]]*=[[:space:]]*false/ {
+                if (sect ~ /^\[automount\]/) am=1
+                if (sect ~ /^\[interop\]/) io=1
+            }
+            END { exit !(am && io) }
+        ' /etc/wsl.conf; then
+            _pass "/etc/wsl.conf disables both [automount] and [interop]"
         else
-            _warn "/etc/wsl.conf may be missing [automount]/[interop] enabled = false"
+            _warn "/etc/wsl.conf is missing [automount] or [interop] enabled = false"
         fi
     else
         _pass "Environment: Native Linux host"
@@ -553,6 +560,12 @@ case "${cmd}" in
                 echo "WARNING: Existing '${BOX_NAME}' is Level 1; HARDENED=1 requires recreating the container shell: HARDENED=1 ./sandbox.sh reset" >&2
             elif [ "${HARDENED}" = "0" ] && [ "${existing_ro}" = "true" ]; then
                 echo "WARNING: Existing '${BOX_NAME}' is Level 2 Hardened; switching back to Level 1 requires: ./sandbox.sh reset" >&2
+            fi
+            existing_netmode="$(podman inspect -f '{{.HostConfig.NetworkMode}}' "${BOX_NAME}" 2>/dev/null || true)"
+            if [ "${OFFLINE}" = "1" ] && [ "${existing_netmode}" != "none" ]; then
+                echo "WARNING: Existing '${BOX_NAME}' has networking enabled; OFFLINE=1 requires recreating: OFFLINE=1 HARDENED=1 ./sandbox.sh reset (or ./sandbox.sh mode offline)" >&2
+            elif [ "${OFFLINE}" = "0" ] && [ "${existing_netmode}" = "none" ]; then
+                echo "WARNING: Existing '${BOX_NAME}' is Level 3 Air-Gapped (--network none); re-enabling network requires: ./sandbox.sh reset (or ./sandbox.sh mode ...)" >&2
             fi
             existing_nets="$(podman inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' "${BOX_NAME}" 2>/dev/null || true)"
             if [[ " ${existing_nets} " == *" ${NET_NAME} "* ]]; then

@@ -903,7 +903,12 @@ function buildPodmanRunCmdBash(isPathB) {
 
   const lines = [
     `podman volume exists ${vol} || podman volume create ${vol}`,
-    `podman rm -f --ignore ${box}`,
+    `podman rm -f --ignore ${box}`
+  ];
+  if (hardened && state.level !== 'l3' && state.net !== 'proxy') {
+    lines.push(`# Note: On Ubuntu 24.04 (Podman 4.x), replace --network=pasta:--no-map-gw with --network=slirp4netns:allow_host_loopback=false`);
+  }
+  lines.push(
     `podman run -d \\`,
     `  --name ${box} \\`,
     `  --hostname ${box} \\`,
@@ -971,7 +976,7 @@ function buildPodmanRunCmdPs(isPathB) {
   const boxSshPort = hardened ? 2222 : 22;
 
   const lines = [
-    `podman volume create ${vol}`,
+    `podman volume create --ignore ${vol}`,
     `podman rm -f --ignore ${box}`,
     `podman run -d \``,
     `  --name ${box} \``,
@@ -1463,8 +1468,8 @@ nvidia-ctk cdi list`,
 cmd /c "tar --exclude=keys --exclude=docs --exclude=.git -cf - . | wsl -d ${d} -- tar -xf - -C ~/agent-sandbox"`,
       extraCodeLabel: transparent ? '2) bash (Ubuntu WSL2 — normalize LF endings & build explicitly)' : '2) bash (Ubuntu WSL2 — helper check & build)',
       extraCode: transparent
-        ? `cd ~/agent-sandbox\nfor f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f "$f" ] && tr -d '\\015' < "$f" > "$f.lf" && mv "$f.lf" "$f"; done\nchmod +x entrypoint.sh sandbox.sh proxy/*.sh\n${buildTransparentCmd.join('\n')}`
-        : `cd ~/agent-sandbox\nfor f in *.sh proxy/*.sh; do [ -f "$f" ] && tr -d '\\015' < "$f" > "$f.lf" && mv "$f.lf" "$f"; done\nchmod +x entrypoint.sh sandbox.sh proxy/*.sh\n${buildHelperCmd.join('\n')}`,
+        ? `cd ~/agent-sandbox\nsed -i 's/\\r$//' *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt\nchmod +x entrypoint.sh sandbox.sh proxy/*.sh\n${buildTransparentCmd.join('\n')}`
+        : `cd ~/agent-sandbox\nsed -i 's/\\r$//' *.sh proxy/*.sh\nchmod +x entrypoint.sh sandbox.sh proxy/*.sh\n${buildHelperCmd.join('\n')}`,
       verify: '<code>podman images</code> shows <code>localhost/agent-sandbox:latest</code>' + (needProxyImg ? ' and <code>localhost/agent-proxy:latest</code>' : '') + '.',
       details: ['<strong>Inspect what gets installed:</strong> Run <code>cat ~/agent-sandbox/Containerfile</code> anytime — it installs Ubuntu 26.04, <code>openssh-server</code>, <code>uv</code>, <code>pixi</code>, Node, Python, and non-root user <code>agent</code>.'],
       docAnchor: '#setup',
@@ -1514,7 +1519,7 @@ cmd /c "tar --exclude=keys --exclude=docs --exclude=.git -cf - . | wsl -d ${d} -
     id: 'pa-ssh-keys',
     title: 'Create your Windows SSH key & give Podman ONLY the public half',
     where: 'ps',
-    desc: 'Generate a dedicated SSH keypair on Windows 11, register ONLY the <code>.pub</code> half as a Podman secret (stripping Windows CR endings cleanly inside WSL2), and add <code>WSL2-Podman-Box</code> to Windows <code>~/.ssh/config</code>.',
+    desc: 'Generate a dedicated SSH keypair on Windows 11, register ONLY the <code>.pub</code> half as a Podman secret (<code>entrypoint.sh</code> strips any Windows CR safely inside Linux), and add <code>WSL2-Podman-Box</code> to Windows <code>~/.ssh/config</code>.',
     codeLabel: '1) powershell (Windows 11 — keygen & Podman secret)',
     code:
 `mkdir "$HOME\\.ssh" -Force | Out-Null
@@ -1522,7 +1527,7 @@ ssh-keygen -t ed25519 -f "$HOME\\.ssh\\wsl2_podman_box_ed25519" -C "WSL2-Podman-
 
 # Check existing secrets (if replacing an old key, run: wsl -d ${d} -- podman secret rm wsl2_podman_box_pubkey)
 wsl.exe -d ${d} -- podman secret ls
-Get-Content "$HOME\\.ssh\\wsl2_podman_box_ed25519.pub" -Raw | wsl.exe -d ${d} -- sh -c 'tr -d \\\\015 | podman secret create wsl2_podman_box_pubkey -'
+Get-Content "$HOME\\.ssh\\wsl2_podman_box_ed25519.pub" -Raw | wsl.exe -d ${d} -- podman secret create wsl2_podman_box_pubkey -
 wsl.exe -d ${d} -- podman secret ls`,
     extraCodeLabel: transparent ? '2) powershell (open ~/.ssh/config in Notepad, then paste the Host block below)' : '2) powershell (idempotently append Host WSL2-Podman-Box to ~/.ssh/config)',
     extraCode: transparent
@@ -1530,7 +1535,7 @@ wsl.exe -d ${d} -- podman secret ls`,
       : `if (-not (Test-Path "$HOME\\.ssh\\config") -or -not (Select-String -Path "$HOME\\.ssh\\config" -Pattern "Host WSL2-Podman-Box" -Quiet)) {\n@"\n\n${sshNoteConfig}\n"@ | Add-Content -Path "$HOME\\.ssh\\config" -Encoding ascii\n}`,
     verify: '<code>podman secret ls</code> lists <code>wsl2_podman_box_pubkey</code>, and <code>notepad "$HOME\\.ssh\\config"</code> contains the <code>Host WSL2-Podman-Box</code> block.',
     details: [
-      '<strong>Why strip CR inside WSL2 (<code>tr -d \\\\015</code>)?</strong> Windows PowerShell 5.1 adds a trailing <code>\\r\\n</code> when piping text to native commands; keeping clean LF inside the Podman secret enables Level 2 immutable <code>/run/secrets/authorized_keys</code> directly.',
+      '<strong>Why pipe <code>.pub</code> directly?</strong> Keeping the command simple avoids PowerShell-to-WSL backslash escaping issues, while <code>entrypoint.sh</code> strips any Windows <code>\\r</code> cleanly inside Linux before configuring <code>authorized_keys</code>.',
       '<strong>Why keep <code>ForwardAgent no</code>?</strong> Guarantees nothing inside the container can ever borrow your Windows SSH keys.'
     ],
     docAnchor: '#architecture',
@@ -1699,14 +1704,14 @@ podman machine ssh -- "nvidia-ctk cdi list"`,
     id: 'pb-ssh',
     title: 'Generate Windows SSH key, create Podman secret & add Win11-Podman-Box',
     where: 'ps',
-    desc: 'Create an Ed25519 keypair on Windows 11, register ONLY the <code>.pub</code> key in Podman (stripping CR inside the VM), and add port <code>2223</code> to <code>~/.ssh/config</code>.',
+    desc: 'Create an Ed25519 keypair on Windows 11, register ONLY the <code>.pub</code> key in Podman (<code>entrypoint.sh</code> handles CR safely inside Linux), and add port <code>2223</code> to <code>~/.ssh/config</code>.',
     codeLabel: '1) powershell (Windows 11 — keygen & Podman secret)',
     code:
 `mkdir "$HOME\\.ssh" -Force | Out-Null
 ssh-keygen -t ed25519 -f "$HOME\\.ssh\\win11_podman_box_ed25519" -C "Win11-Podman-Box"
 
 podman secret ls
-Get-Content "$HOME\\.ssh\\win11_podman_box_ed25519.pub" -Raw | podman machine ssh -- 'tr -d \\\\015 | podman secret create win11_podman_box_pubkey -'
+Get-Content "$HOME\\.ssh\\win11_podman_box_ed25519.pub" -Raw | podman secret create win11_podman_box_pubkey -
 podman secret ls`,
     extraCodeLabel: transparent ? '2) powershell (open ~/.ssh/config in Notepad, then paste the Host block below)' : '2) powershell (idempotently append Host Win11-Podman-Box)',
     extraCode: transparent

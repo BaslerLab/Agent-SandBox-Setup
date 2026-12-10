@@ -170,9 +170,9 @@ Run each gate **in order**, checking whether it is already done before asking th
 Run these checks in **Windows PowerShell** so duplicate keys/config entries never happen:
 1. Check if the dedicated private key already exists (`Test-Path "$HOME\.ssh\wsl2_podman_box_ed25519"` for Path A, or `win11_podman_box_ed25519` for Path B).
    - If missing, either ask the user to run `ssh-keygen -t ed25519 -f "$HOME\.ssh\wsl2_podman_box_ed25519" -C "WSL2-Podman-Box"` (telling them they can press Enter twice for no passphrase or set one), or confirm before generating cleanly.
-2. Pipe **ONLY `.pub`** with clean LF endings (stripped on the Linux side via `tr -d \\015` so PowerShell 5.1 never re-adds `\r\n`) to Podman secret (run `podman secret rm <name>` first only if replacing an existing secret):
-   - Path A: `Get-Content "$HOME\.ssh\wsl2_podman_box_ed25519.pub" -Raw | wsl.exe -d <DISTRO> -- sh -c 'tr -d \\015 | podman secret create wsl2_podman_box_pubkey -'`
-   - Path B: `Get-Content "$HOME\.ssh\win11_podman_box_ed25519.pub" -Raw | podman machine ssh -- 'tr -d \\015 | podman secret create win11_podman_box_pubkey -'`
+2. Pipe **ONLY `.pub`** directly into Podman secret (`entrypoint.sh` strips any Windows `\r` safely inside the container — never pass `tr` through `wsl.exe -- sh -c`; run `podman secret rm <name>` first only if replacing an existing secret):
+   - Path A: `Get-Content "$HOME\.ssh\wsl2_podman_box_ed25519.pub" -Raw | wsl.exe -d <DISTRO> -- podman secret create wsl2_podman_box_pubkey -`
+   - Path B: `Get-Content "$HOME\.ssh\win11_podman_box_ed25519.pub" -Raw | podman secret create win11_podman_box_pubkey -`
 3. **Check `~/.ssh/config` BEFORE appending** (`Select-String -Path "$HOME\.ssh\config" -Pattern "Host WSL2-Podman-Box"` — only append the `Host ...` block if absent, always ensuring `ForwardAgent no`, `IdentitiesOnly yes`, `UserKnownHostsFile ~/.ssh/known_hosts_...`, `StrictHostKeyChecking accept-new`).
 
 ### Gate 6: Launch Container & Run Automated Security Verification

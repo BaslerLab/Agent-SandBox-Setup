@@ -115,7 +115,7 @@ mkdir "$HOME\.ssh" -Force | Out-Null
 ssh-keygen -t ed25519 -f "$HOME\.ssh\wsl2_podman_box_ed25519" -C "WSL2-Podman-Box"
 wsl.exe -d Ubuntu -- podman secret ls
 # If replacing an old secret, run first: wsl.exe -d Ubuntu -- podman secret rm wsl2_podman_box_pubkey
-Get-Content "$HOME\.ssh\wsl2_podman_box_ed25519.pub" -Raw | wsl.exe -d Ubuntu -- sh -c 'tr -d \\015 | podman secret create wsl2_podman_box_pubkey -'
+Get-Content "$HOME\.ssh\wsl2_podman_box_ed25519.pub" -Raw | wsl.exe -d Ubuntu -- podman secret create wsl2_podman_box_pubkey -
 
 @"
 

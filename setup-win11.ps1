@@ -101,7 +101,7 @@ if (Confirm-Step "Copy recipe files to ~/agent-sandbox in $Distro and run check 
     if ($DryRun) {
         Write-Host "[DryRun] wsl -d $Distro -- mkdir -p ~/agent-sandbox"
         Write-Host "[DryRun] Push-Location '$ScriptDir'; cmd /c 'tar --exclude=keys --exclude=docs --exclude=.git -cf - . | wsl -d $Distro -- tar -xf - -C ~/agent-sandbox'"
-        Write-Host "[DryRun] wsl -d $Distro -- bash -lc 'cd ~/agent-sandbox && for f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f `$f ] && tr -d \\015 < `$f > `$f.lf && mv `$f.lf `$f; done && chmod +x entrypoint.sh sandbox.sh proxy/*.sh && ./sandbox.sh check'"
+        Write-Host "[DryRun] 'cd ~/agent-sandbox && sed -i ""s/\r`$//"" *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt && chmod +x entrypoint.sh sandbox.sh proxy/*.sh && ./sandbox.sh check #' | wsl.exe -d $Distro -- bash -s"
         if (-not $SkipBuild) { Write-Host "[DryRun] wsl -d $Distro -- bash -lc 'cd ~/agent-sandbox && ./sandbox.sh build'" }
     } else {
         & wsl.exe -d $Distro -- mkdir -p ~/agent-sandbox
@@ -113,7 +113,7 @@ if (Confirm-Step "Copy recipe files to ~/agent-sandbox in $Distro and run check 
             Pop-Location
         }
         if ($LASTEXITCODE -ne 0) { throw "tar staging into $Distro failed (exit $LASTEXITCODE)." }
-        & wsl.exe -d $Distro -- bash -lc 'cd ~/agent-sandbox && for f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f $f ] && tr -d \\015 < $f > $f.lf && mv $f.lf $f; done && chmod +x entrypoint.sh sandbox.sh proxy/*.sh && ./sandbox.sh check'
+        'cd ~/agent-sandbox && sed -i "s/\r$//" *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt && chmod +x entrypoint.sh sandbox.sh proxy/*.sh && ./sandbox.sh check #' | & wsl.exe -d $Distro -- bash -s
         if ($LASTEXITCODE -ne 0) { throw "./sandbox.sh check reported failures." }
         if (-not $SkipBuild) {
             Write-Host "  Building Ubuntu 26.04 container image (first run downloads ~1-2 GB and takes 3-8 minutes)..." -ForegroundColor Cyan
@@ -138,21 +138,41 @@ if (Confirm-Step "Configure Windows SSH key ($keyPath), Podman secret, and ~/.ss
         Write-Host "[DryRun] Would create $keyPath if missing, pipe clean-LF .pub into wsl2_podman_box_pubkey secret, and ensure Host WSL2-Podman-Box in $cfgPath"
     } else {
         New-Item -ItemType Directory -Force -Path $sshDir | Out-Null
+        $keyWasPreserved = $false
         if (-not (Test-Path -LiteralPath $keyPath)) {
             Write-Host "  Press Enter twice for empty passphrase, or type a passphrase:"
             & ssh-keygen -t ed25519 -f $keyPath -C "WSL2-Podman-Box"
             if ($LASTEXITCODE -ne 0) { throw "ssh-keygen failed." }
         } else {
+            $keyWasPreserved = $true
             Write-Host "  [OK] Existing SSH keypair preserved: $keyPath"
+            if (-not (Test-Path -LiteralPath $pubPath)) {
+                Write-Host "  Deriving missing .pub file from existing private key: $pubPath"
+                $derivedPub = (& ssh-keygen -y -f $keyPath)
+                if ($LASTEXITCODE -ne 0 -or -not $derivedPub) { throw "Failed to derive $pubPath from $keyPath." }
+                Set-Content -LiteralPath $pubPath -Value $derivedPub -Encoding ascii
+            }
         }
 
-        & wsl.exe -d $Distro -- podman secret exists wsl2_podman_box_pubkey 2>$null
-        if ($LASTEXITCODE -eq 0) {
-            & wsl.exe -d $Distro -- podman secret rm wsl2_podman_box_pubkey | Out-Null
+        & wsl.exe -d $Distro -- sh -c 'podman secret inspect wsl2_podman_box_pubkey >/dev/null 2>&1'
+        $needCreateSecret = ($LASTEXITCODE -ne 0)
+        if (-not $needCreateSecret) {
+            & wsl.exe -d $Distro -- sh -c 'podman secret rm wsl2_podman_box_pubkey >/dev/null 2>&1'
+            if ($LASTEXITCODE -eq 0) {
+                $needCreateSecret = $true
+            } elseif ($keyWasPreserved) {
+                Write-Host "  [OK] Existing Podman secret wsl2_podman_box_pubkey is already attached to a container — keeping it." -ForegroundColor Yellow
+            } else {
+                throw "Podman secret wsl2_podman_box_pubkey is in use by an existing container. Remove the container first (podman rm -f WSL2-Podman-Box) and re-run."
+            }
         }
-        $pubContent = Get-Content -LiteralPath $pubPath -Raw
-        $pubContent | & wsl.exe -d $Distro -- sh -c 'tr -d \\015 | podman secret create wsl2_podman_box_pubkey -'
-        if ($LASTEXITCODE -ne 0) { throw "Failed to register Podman secret wsl2_podman_box_pubkey." }
+        if ($needCreateSecret) {
+            $pubContent = Get-Content -LiteralPath $pubPath -Raw
+            $cleanPub = ($pubContent -replace "`r", "")
+            $pubB64 = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($cleanPub))
+            $pubB64 | & wsl.exe -d $Distro -- sh -c 'base64 -d | podman secret create wsl2_podman_box_pubkey -'
+            if ($LASTEXITCODE -ne 0) { throw "Failed to register Podman secret wsl2_podman_box_pubkey." }
+        }
 
         if (-not (Test-Path -LiteralPath $cfgPath)) { New-Item -ItemType File -Path $cfgPath | Out-Null }
         $existingCfg = Get-Content -LiteralPath $cfgPath -Raw -ErrorAction SilentlyContinue

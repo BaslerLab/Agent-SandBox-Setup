@@ -50,7 +50,7 @@ Use **`./sandbox.sh mode <preset>`** to switch cleanly between security postures
 - **Custom `PROXY_PROFILES` persist across reboots:** Running `./sandbox.sh start` after a Windows reboot keeps the active allowlist inside `WSL2-Podman-Proxy` without needing to re-specify `PROXY_PROFILES`. Pass `PROXY_PROFILES=core,bio,ml,agents ./sandbox.sh reload-proxy` whenever you want to update domains live.
 - **Verify anytime:** Run `./sandbox.sh check` on the host and `./sandbox.sh audit` inside a running container (`CapEff: 0000000000000000`, `NoNewPrivs: 1`, `ro` rootfs in Level 2).
 - **Zero-Trust CLI API Keys (Desktop vs. CLI):** Desktop IDE Remote-SSH keeps API keys on Windows naturally. For **CLI agents inside containers** (`claude`, `opencode`, `codex`), avoid storing real billing keys inside the box: run a lightweight **LiteLLM proxy** on the WSL2 host (`chmod 600 ~/.llm.env`) and pass a dummy key (`sk-sandbox-fake-key`) into the sandbox.
-- **Nuances:** Squid filters domain/SNI (not URL paths, so `.github.com` permits HTTPS pushes); depending on host `aardvark-dns`, use `mode offline` when analyzing strict zero-exfiltration datasets. Pass `PERSIST_HOST_KEY=1` only if you intentionally want a persistent Level 2 host key stored under `~/.ssh/host_ed25519_key`.
+- **Nuances:** Squid filters domain/SNI (not URL paths, so `.github.com` permits HTTPS pushes); depending on host `aardvark-dns`, use `mode offline` when analyzing strict zero-exfiltration datasets. Pass `PERSIST_HOST_KEY=1` only if you intentionally want a persistent Level 2 host key stored under `~/.ssh/host_ed25519_key`. Note: manual Windows PowerShell pipes append `\r\n`, in which case Level 2 automatically falls back to a stripped `/run/sshd/authorized_keys` copy (whereas `setup-win11.ps1` writes pure LF bytes via `base64 -d` so Level 2 uses immutable `/run/secrets/authorized_keys` directly).
 
 <details>
 <summary>Advanced: Raw manual podman run & proxy commands (under the hood)</summary>
@@ -174,11 +174,11 @@ Prefer managing containers from Windows PowerShell & **Podman Desktop UI** (`Win
    .\sandbox.ps1 check
    .\sandbox.ps1 build
    ```
-4. **Windows SSH key + secret (clean LF stripped on Linux side, omit `-N '""'`):**
+4. **Windows SSH key + secret (`entrypoint.sh` strips `\r` safely inside Linux, omit `-N '""'`):**
    ```powershell
    ssh-keygen -t ed25519 -f "$HOME\.ssh\win11_podman_box_ed25519" -C "Win11-Podman-Box"
    podman secret ls   # Run 'podman secret rm win11_podman_box_pubkey' first only if replacing an existing key
-   Get-Content "$HOME\.ssh\win11_podman_box_ed25519.pub" -Raw | podman machine ssh -- 'tr -d \\015 | podman secret create win11_podman_box_pubkey -'
+   Get-Content "$HOME\.ssh\win11_podman_box_ed25519.pub" -Raw | podman secret create win11_podman_box_pubkey -
    # Add Host Win11-Podman-Box (HostName 127.0.0.1, Port 2223, User agent, ForwardAgent no, UserKnownHostsFile ~/.ssh/known_hosts_win11_podman_box) to $HOME\.ssh\config
    ```
 5. **Launch, switch modes, audit & export safely:**

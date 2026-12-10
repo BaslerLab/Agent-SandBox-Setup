@@ -282,7 +282,7 @@ function Start-NewBox {
     if ($effectiveMem) { $args += "--memory=$effectiveMem" }
     if ($effectiveCpu) { $args += "--cpus=$effectiveCpu" }
     if ($IoDir) {
-        if ($IoDir -match '["`\r\n]') { throw "Invalid characters in -IoDir." }
+        if ($IoDir -match '["''`\r\n]') { throw "Invalid characters in -IoDir." }
         if ($IoDir.StartsWith("/")) {
             $aclCmd = "mkdir -p '$IoDir/input' '$IoDir/output' && chmod 700 '$IoDir' && podman unshare chown ${AgentUid}:${AgentUid} '$IoDir/output' && podman unshare chmod 777 '$IoDir/output' && { if command -v setfacl >/dev/null 2>&1; then podman unshare setfacl -m u:0:rwx,u:${AgentUid}:rwx,m::rwx '$IoDir/output' && podman unshare setfacl -d -m u:0:rwx,u:${AgentUid}:rwx,m::rwx,o::rwx '$IoDir/output'; fi; }"
             if ($activeMachine) { & podman machine ssh $activeMachine $aclCmd } else { & podman machine ssh $aclCmd }
@@ -445,7 +445,7 @@ function Invoke-SafeExport {
     New-Item -ItemType Directory -Force -Path $ExportDest | Out-Null
 
     if ($IoDir.StartsWith("/")) {
-        if ($IoDir -match '["`\r\n]') { throw "Invalid characters in -IoDir." }
+        if ($IoDir -match '["''`\r\n]') { throw "Invalid characters in -IoDir." }
         $activeMachine = Get-ActivePodmanMachine
         $pyLines = @(
             "import os, stat, sys, tarfile",

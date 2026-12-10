@@ -44,7 +44,6 @@
 # .yarnpkg.com
 # .huggingface.co
 # .hf.co
-# .xethub.hf.co
 # .cloudfront.net
 # .docker.io
 # .cloudflare.com

@@ -3,5 +3,4 @@
 .nvidia.com
 .huggingface.co
 .hf.co
-.xethub.hf.co
 .cloudfront.net

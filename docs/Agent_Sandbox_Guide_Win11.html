@@ -5079,12 +5079,12 @@ chmod +x entrypoint.sh sandbox.sh proxy/*.sh
       <span class="qs-title">Generate Dedicated Windows SSH Key &amp; Pipe Public Key Only</span>
       <span class="qs-term ps">Windows PowerShell</span>
     </div>
-    <p>The private key stays strictly on Windows <code>C:\</code>; only clean-LF <code>.pub</code> enters Podman via <code>podman secret</code>, with <code>ForwardAgent no</code> protecting personal keys:</p>
-    <div class="code-wrap"><div class="code-bar"><span>powershell</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code># [Windows PowerShell] Generate key (private key stays on Windows!) &amp; register ONLY clean-LF .pub in Podman
+    <p>The private key stays strictly on Windows <code>C:\</code>; only <code>.pub</code> enters Podman via <code>podman secret</code> (<code>entrypoint.sh</code> strips any Windows CR safely inside Linux), with <code>ForwardAgent no</code> protecting personal keys:</p>
+    <div class="code-wrap"><div class="code-bar"><span>powershell</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code># [Windows PowerShell] Generate key (private key stays on Windows!) &amp; register ONLY .pub in Podman
 mkdir &quot;$HOME\.ssh&quot; -Force | Out-Null
 ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\wsl2_podman_box_ed25519&quot; -C &quot;WSL2-Podman-Box&quot;
 wsl.exe -d Ubuntu -- podman secret ls   # Run &#x27;podman secret rm wsl2_podman_box_pubkey&#x27; first only if replacing an existing key
-Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d Ubuntu -- sh -c &#x27;tr -d \\015 | podman secret create wsl2_podman_box_pubkey -&#x27;
+Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d Ubuntu -- podman secret create wsl2_podman_box_pubkey -
 
 @&quot;
 
@@ -19555,7 +19555,7 @@ z
   <p><strong>Complete 4-step walkthrough: Add a second isolated project (<code>proj-vision</code> on port <code>2224</code>) reusing <code>localhost/agent-sandbox:latest</code> (0 extra OS disk space), while keeping its volume, SSH keypair, Podman secret, <code>known_hosts</code>, and optional I/O dropbox completely separate from your main container (port <code>2222</code>):</strong></p>
   <div class="code-wrap"><div class="code-bar"><span>bash</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code># Step 1 (Windows PowerShell): Generate a dedicated SSH key &amp; register a separate Podman secret
 ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\proj_vision_ed25519&quot; -C &quot;proj-vision&quot;
-Get-Content &quot;$HOME\.ssh\proj_vision_ed25519.pub&quot; -Raw | wsl.exe -d Ubuntu -- sh -c &#x27;tr -d \\015 | podman secret create proj_vision_pubkey -&#x27;
+Get-Content &quot;$HOME\.ssh\proj_vision_ed25519.pub&quot; -Raw | wsl.exe -d Ubuntu -- podman secret create proj_vision_pubkey -
 
 # Step 2 (Windows PowerShell): Add `Host proj-vision` (Port 2224, isolated key &amp; known_hosts)
 @&quot;
@@ -29450,9 +29450,9 @@ podman build -t agent-sandbox:latest .</code></pre></div>
 #    Press Enter twice for an empty passphrase, or enter a passphrase of your choice.
 ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\wsl2_podman_box_ed25519&quot; -C &quot;WSL2-Podman-Box&quot;
 
-# 2. Store ONLY the public key with clean LF endings (stripped on Linux side) into Podman as a secret (replace &#x27;Ubuntu&#x27; if your `wsl -l` name differs)
+# 2. Store ONLY the public key into Podman as a secret (replace &#x27;Ubuntu&#x27; if your `wsl -l` name differs; entrypoint.sh strips any CR safely)
 wsl.exe -d Ubuntu -- podman secret ls   # Run &#x27;podman secret rm wsl2_podman_box_pubkey&#x27; first only if replacing an existing key
-Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d Ubuntu -- sh -c &#x27;tr -d \\015 | podman secret create wsl2_podman_box_pubkey -&#x27;
+Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d Ubuntu -- podman secret create wsl2_podman_box_pubkey -
 
 # 3. Add WSL2-Podman-Box to C:\Users\&lt;YOU&gt;\.ssh\config (ForwardAgent no protects personal SSH keys!)
 @&quot;
@@ -29557,9 +29557,9 @@ podman build -t agent-sandbox:latest .</code></pre></div>
     <h3>Step B4 — Dedicated SSH Key, Podman Secret &amp; Windows SSH Config</h3>
     <div class="code-wrap"><div class="code-bar"><span>powershell</span><button class="copy-btn" type="button" onclick="copyCode(this)">Copy</button></div><pre><code>mkdir &quot;$HOME\.ssh&quot; -Force | Out-Null
 ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\win11_podman_box_ed25519&quot; -C &quot;Win11-Podman-Box&quot;
-# 2. Store ONLY the public key with clean LF endings (stripped on Linux side) as a Podman secret (no -v mount needed!)
+# 2. Store ONLY the public key as a Podman secret (no -v mount needed; entrypoint.sh strips any CR safely)
 podman secret ls   # Run &#x27;podman secret rm win11_podman_box_pubkey&#x27; first only if replacing an existing key
-Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw | podman machine ssh -- &#x27;tr -d \\015 | podman secret create win11_podman_box_pubkey -&#x27;
+Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw | podman secret create win11_podman_box_pubkey -
 
 @&quot;
 
@@ -42275,7 +42275,7 @@ mkdir &quot;$HOME\.ssh&quot; -Force | Out-Null
 ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\wsl2_podman_box_ed25519&quot; -C &quot;WSL2-Podman-Box&quot;
 wsl.exe -d Ubuntu -- podman secret ls
 # If replacing an old secret, run first: wsl.exe -d Ubuntu -- podman secret rm wsl2_podman_box_pubkey
-Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d Ubuntu -- sh -c &#x27;tr -d \\015 | podman secret create wsl2_podman_box_pubkey -&#x27;
+Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d Ubuntu -- podman secret create wsl2_podman_box_pubkey -
 
 @&quot;
 
@@ -42372,7 +42372,7 @@ Use **`./sandbox.sh mode &lt;preset&gt;`** to switch cleanly between security po
 - **Custom `PROXY_PROFILES` persist across reboots:** Running `./sandbox.sh start` after a Windows reboot keeps the active allowlist inside `WSL2-Podman-Proxy` without needing to re-specify `PROXY_PROFILES`. Pass `PROXY_PROFILES=core,bio,ml,agents ./sandbox.sh reload-proxy` whenever you want to update domains live.
 - **Verify anytime:** Run `./sandbox.sh check` on the host and `./sandbox.sh audit` inside a running container (`CapEff: 0000000000000000`, `NoNewPrivs: 1`, `ro` rootfs in Level 2).
 - **Zero-Trust CLI API Keys (Desktop vs. CLI):** Desktop IDE Remote-SSH keeps API keys on Windows naturally. For **CLI agents inside containers** (`claude`, `opencode`, `codex`), avoid storing real billing keys inside the box: run a lightweight **LiteLLM proxy** on the WSL2 host (`chmod 600 ~/.llm.env`) and pass a dummy key (`sk-sandbox-fake-key`) into the sandbox.
-- **Nuances:** Squid filters domain/SNI (not URL paths, so `.github.com` permits HTTPS pushes); depending on host `aardvark-dns`, use `mode offline` when analyzing strict zero-exfiltration datasets. Pass `PERSIST_HOST_KEY=1` only if you intentionally want a persistent Level 2 host key stored under `~/.ssh/host_ed25519_key`.
+- **Nuances:** Squid filters domain/SNI (not URL paths, so `.github.com` permits HTTPS pushes); depending on host `aardvark-dns`, use `mode offline` when analyzing strict zero-exfiltration datasets. Pass `PERSIST_HOST_KEY=1` only if you intentionally want a persistent Level 2 host key stored under `~/.ssh/host_ed25519_key`. Note: manual Windows PowerShell pipes append `\r\n`, in which case Level 2 automatically falls back to a stripped `/run/sshd/authorized_keys` copy (whereas `setup-win11.ps1` writes pure LF bytes via `base64 -d` so Level 2 uses immutable `/run/secrets/authorized_keys` directly).
 
 &lt;details&gt;
 &lt;summary&gt;Advanced: Raw manual podman run &amp; proxy commands (under the hood)&lt;/summary&gt;
@@ -42496,11 +42496,11 @@ Prefer managing containers from Windows PowerShell &amp; **Podman Desktop UI** (
    .\sandbox.ps1 check
    .\sandbox.ps1 build
    ```
-4. **Windows SSH key + secret (clean LF stripped on Linux side, omit `-N &#x27;&quot;&quot;&#x27;`):**
+4. **Windows SSH key + secret (`entrypoint.sh` strips `\r` safely inside Linux, omit `-N &#x27;&quot;&quot;&#x27;`):**
    ```powershell
    ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\win11_podman_box_ed25519&quot; -C &quot;Win11-Podman-Box&quot;
    podman secret ls   # Run &#x27;podman secret rm win11_podman_box_pubkey&#x27; first only if replacing an existing key
-   Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw | podman machine ssh -- &#x27;tr -d \\015 | podman secret create win11_podman_box_pubkey -&#x27;
+   Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw | podman secret create win11_podman_box_pubkey -
    # Add Host Win11-Podman-Box (HostName 127.0.0.1, Port 2223, User agent, ForwardAgent no, UserKnownHostsFile ~/.ssh/known_hosts_win11_podman_box) to $HOME\.ssh\config
    ```
 5. **Launch, switch modes, audit &amp; export safely:**
@@ -42706,9 +42706,9 @@ Run each gate **in order**, checking whether it is already done before asking th
 Run these checks in **Windows PowerShell** so duplicate keys/config entries never happen:
 1. Check if the dedicated private key already exists (`Test-Path &quot;$HOME\.ssh\wsl2_podman_box_ed25519&quot;` for Path A, or `win11_podman_box_ed25519` for Path B).
    - If missing, either ask the user to run `ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\wsl2_podman_box_ed25519&quot; -C &quot;WSL2-Podman-Box&quot;` (telling them they can press Enter twice for no passphrase or set one), or confirm before generating cleanly.
-2. Pipe **ONLY `.pub`** with clean LF endings (stripped on the Linux side via `tr -d \\015` so PowerShell 5.1 never re-adds `\r\n`) to Podman secret (run `podman secret rm &lt;name&gt;` first only if replacing an existing secret):
-   - Path A: `Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d &lt;DISTRO&gt; -- sh -c &#x27;tr -d \\015 | podman secret create wsl2_podman_box_pubkey -&#x27;`
-   - Path B: `Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw | podman machine ssh -- &#x27;tr -d \\015 | podman secret create win11_podman_box_pubkey -&#x27;`
+2. Pipe **ONLY `.pub`** directly into Podman secret (`entrypoint.sh` strips any Windows `\r` safely inside the container — never pass `tr` through `wsl.exe -- sh -c`; run `podman secret rm &lt;name&gt;` first only if replacing an existing secret):
+   - Path A: `Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d &lt;DISTRO&gt; -- podman secret create wsl2_podman_box_pubkey -`
+   - Path B: `Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw | podman secret create win11_podman_box_pubkey -`
 3. **Check `~/.ssh/config` BEFORE appending** (`Select-String -Path &quot;$HOME\.ssh\config&quot; -Pattern &quot;Host WSL2-Podman-Box&quot;` — only append the `Host ...` block if absent, always ensuring `ForwardAgent no`, `IdentitiesOnly yes`, `UserKnownHostsFile ~/.ssh/known_hosts_...`, `StrictHostKeyChecking accept-new`).
 
 ### Gate 6: Launch Container &amp; Run Automated Security Verification
@@ -42843,7 +42843,7 @@ if (Confirm-Step &quot;Copy recipe files to ~/agent-sandbox in $Distro and run c
     if ($DryRun) {
         Write-Host &quot;[DryRun] wsl -d $Distro -- mkdir -p ~/agent-sandbox&quot;
         Write-Host &quot;[DryRun] Push-Location &#x27;$ScriptDir&#x27;; cmd /c &#x27;tar --exclude=keys --exclude=docs --exclude=.git -cf - . | wsl -d $Distro -- tar -xf - -C ~/agent-sandbox&#x27;&quot;
-        Write-Host &quot;[DryRun] wsl -d $Distro -- bash -lc &#x27;cd ~/agent-sandbox &amp;&amp; for f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f `$f ] &amp;&amp; tr -d \\015 &lt; `$f &gt; `$f.lf &amp;&amp; mv `$f.lf `$f; done &amp;&amp; chmod +x entrypoint.sh sandbox.sh proxy/*.sh &amp;&amp; ./sandbox.sh check&#x27;&quot;
+        Write-Host &quot;[DryRun] &#x27;cd ~/agent-sandbox &amp;&amp; sed -i &quot;&quot;s/\r`$//&quot;&quot; *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt &amp;&amp; chmod +x entrypoint.sh sandbox.sh proxy/*.sh &amp;&amp; ./sandbox.sh check #&#x27; | wsl.exe -d $Distro -- bash -s&quot;
         if (-not $SkipBuild) { Write-Host &quot;[DryRun] wsl -d $Distro -- bash -lc &#x27;cd ~/agent-sandbox &amp;&amp; ./sandbox.sh build&#x27;&quot; }
     } else {
         &amp; wsl.exe -d $Distro -- mkdir -p ~/agent-sandbox
@@ -42855,7 +42855,7 @@ if (Confirm-Step &quot;Copy recipe files to ~/agent-sandbox in $Distro and run c
             Pop-Location
         }
         if ($LASTEXITCODE -ne 0) { throw &quot;tar staging into $Distro failed (exit $LASTEXITCODE).&quot; }
-        &amp; wsl.exe -d $Distro -- bash -lc &#x27;cd ~/agent-sandbox &amp;&amp; for f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f $f ] &amp;&amp; tr -d \\015 &lt; $f &gt; $f.lf &amp;&amp; mv $f.lf $f; done &amp;&amp; chmod +x entrypoint.sh sandbox.sh proxy/*.sh &amp;&amp; ./sandbox.sh check&#x27;
+        &#x27;cd ~/agent-sandbox &amp;&amp; sed -i &quot;s/\r$//&quot; *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt &amp;&amp; chmod +x entrypoint.sh sandbox.sh proxy/*.sh &amp;&amp; ./sandbox.sh check #&#x27; | &amp; wsl.exe -d $Distro -- bash -s
         if ($LASTEXITCODE -ne 0) { throw &quot;./sandbox.sh check reported failures.&quot; }
         if (-not $SkipBuild) {
             Write-Host &quot;  Building Ubuntu 26.04 container image (first run downloads ~1-2 GB and takes 3-8 minutes)...&quot; -ForegroundColor Cyan
@@ -42880,21 +42880,41 @@ if (Confirm-Step &quot;Configure Windows SSH key ($keyPath), Podman secret, and 
         Write-Host &quot;[DryRun] Would create $keyPath if missing, pipe clean-LF .pub into wsl2_podman_box_pubkey secret, and ensure Host WSL2-Podman-Box in $cfgPath&quot;
     } else {
         New-Item -ItemType Directory -Force -Path $sshDir | Out-Null
+        $keyWasPreserved = $false
         if (-not (Test-Path -LiteralPath $keyPath)) {
             Write-Host &quot;  Press Enter twice for empty passphrase, or type a passphrase:&quot;
             &amp; ssh-keygen -t ed25519 -f $keyPath -C &quot;WSL2-Podman-Box&quot;
             if ($LASTEXITCODE -ne 0) { throw &quot;ssh-keygen failed.&quot; }
         } else {
+            $keyWasPreserved = $true
             Write-Host &quot;  [OK] Existing SSH keypair preserved: $keyPath&quot;
+            if (-not (Test-Path -LiteralPath $pubPath)) {
+                Write-Host &quot;  Deriving missing .pub file from existing private key: $pubPath&quot;
+                $derivedPub = (&amp; ssh-keygen -y -f $keyPath)
+                if ($LASTEXITCODE -ne 0 -or -not $derivedPub) { throw &quot;Failed to derive $pubPath from $keyPath.&quot; }
+                Set-Content -LiteralPath $pubPath -Value $derivedPub -Encoding ascii
+            }
         }
 
-        &amp; wsl.exe -d $Distro -- podman secret exists wsl2_podman_box_pubkey 2&gt;$null
-        if ($LASTEXITCODE -eq 0) {
-            &amp; wsl.exe -d $Distro -- podman secret rm wsl2_podman_box_pubkey | Out-Null
+        &amp; wsl.exe -d $Distro -- sh -c &#x27;podman secret inspect wsl2_podman_box_pubkey &gt;/dev/null 2&gt;&amp;1&#x27;
+        $needCreateSecret = ($LASTEXITCODE -ne 0)
+        if (-not $needCreateSecret) {
+            &amp; wsl.exe -d $Distro -- sh -c &#x27;podman secret rm wsl2_podman_box_pubkey &gt;/dev/null 2&gt;&amp;1&#x27;
+            if ($LASTEXITCODE -eq 0) {
+                $needCreateSecret = $true
+            } elseif ($keyWasPreserved) {
+                Write-Host &quot;  [OK] Existing Podman secret wsl2_podman_box_pubkey is already attached to a container — keeping it.&quot; -ForegroundColor Yellow
+            } else {
+                throw &quot;Podman secret wsl2_podman_box_pubkey is in use by an existing container. Remove the container first (podman rm -f WSL2-Podman-Box) and re-run.&quot;
+            }
         }
-        $pubContent = Get-Content -LiteralPath $pubPath -Raw
-        $pubContent | &amp; wsl.exe -d $Distro -- sh -c &#x27;tr -d \\015 | podman secret create wsl2_podman_box_pubkey -&#x27;
-        if ($LASTEXITCODE -ne 0) { throw &quot;Failed to register Podman secret wsl2_podman_box_pubkey.&quot; }
+        if ($needCreateSecret) {
+            $pubContent = Get-Content -LiteralPath $pubPath -Raw
+            $cleanPub = ($pubContent -replace &quot;`r&quot;, &quot;&quot;)
+            $pubB64 = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($cleanPub))
+            $pubB64 | &amp; wsl.exe -d $Distro -- sh -c &#x27;base64 -d | podman secret create wsl2_podman_box_pubkey -&#x27;
+            if ($LASTEXITCODE -ne 0) { throw &quot;Failed to register Podman secret wsl2_podman_box_pubkey.&quot; }
+        }
 
         if (-not (Test-Path -LiteralPath $cfgPath)) { New-Item -ItemType File -Path $cfgPath | Out-Null }
         $existingCfg = Get-Content -LiteralPath $cfgPath -Raw -ErrorAction SilentlyContinue
@@ -44392,7 +44412,7 @@ function Start-NewBox {
     if ($effectiveMem) { $args += &quot;--memory=$effectiveMem&quot; }
     if ($effectiveCpu) { $args += &quot;--cpus=$effectiveCpu&quot; }
     if ($IoDir) {
-        if ($IoDir -match &#x27;[&quot;`\r\n]&#x27;) { throw &quot;Invalid characters in -IoDir.&quot; }
+        if ($IoDir -match &#x27;[&quot;&#x27;&#x27;`\r\n]&#x27;) { throw &quot;Invalid characters in -IoDir.&quot; }
         if ($IoDir.StartsWith(&quot;/&quot;)) {
             $aclCmd = &quot;mkdir -p &#x27;$IoDir/input&#x27; &#x27;$IoDir/output&#x27; &amp;&amp; chmod 700 &#x27;$IoDir&#x27; &amp;&amp; podman unshare chown ${AgentUid}:${AgentUid} &#x27;$IoDir/output&#x27; &amp;&amp; podman unshare chmod 777 &#x27;$IoDir/output&#x27; &amp;&amp; { if command -v setfacl &gt;/dev/null 2&gt;&amp;1; then podman unshare setfacl -m u:0:rwx,u:${AgentUid}:rwx,m::rwx &#x27;$IoDir/output&#x27; &amp;&amp; podman unshare setfacl -d -m u:0:rwx,u:${AgentUid}:rwx,m::rwx,o::rwx &#x27;$IoDir/output&#x27;; fi; }&quot;
             if ($activeMachine) { &amp; podman machine ssh $activeMachine $aclCmd } else { &amp; podman machine ssh $aclCmd }
@@ -44555,7 +44575,7 @@ function Invoke-SafeExport {
     New-Item -ItemType Directory -Force -Path $ExportDest | Out-Null
 
     if ($IoDir.StartsWith(&quot;/&quot;)) {
-        if ($IoDir -match &#x27;[&quot;`\r\n]&#x27;) { throw &quot;Invalid characters in -IoDir.&quot; }
+        if ($IoDir -match &#x27;[&quot;&#x27;&#x27;`\r\n]&#x27;) { throw &quot;Invalid characters in -IoDir.&quot; }
         $activeMachine = Get-ActivePodmanMachine
         $pyLines = @(
             &quot;import os, stat, sys, tarfile&quot;,
@@ -44940,7 +44960,6 @@ cat &lt;&lt;&#x27;EOF_SANDBOX_FILE&#x27; &gt; &quot;$TARGET/proxy-config/allowed
 # .yarnpkg.com
 # .huggingface.co
 # .hf.co
-# .xethub.hf.co
 # .cloudfront.net
 # .docker.io
 # .cloudflare.com
@@ -44983,7 +45002,6 @@ cat &lt;&lt;&#x27;EOF_SANDBOX_FILE&#x27; &gt; &quot;$TARGET/proxy-config/profile
 .nvidia.com
 .huggingface.co
 .hf.co
-.xethub.hf.co
 .cloudfront.net
 EOF_SANDBOX_FILE
 
@@ -45001,7 +45019,6 @@ EOF_SANDBOX_FILE
 cat &lt;&lt;&#x27;EOF_SANDBOX_FILE&#x27; &gt; &quot;$TARGET/proxy-config/profiles/rust.txt&quot;
 # Rust crates &amp; toolchain domains
 .crates.io
-.static.crates.io
 .rust-lang.org
 EOF_SANDBOX_FILE
 
@@ -45135,7 +45152,7 @@ mkdir &quot;$HOME\.ssh&quot; -Force | Out-Null
 ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\wsl2_podman_box_ed25519&quot; -C &quot;WSL2-Podman-Box&quot;
 wsl.exe -d Ubuntu -- podman secret ls
 # If replacing an old secret, run first: wsl.exe -d Ubuntu -- podman secret rm wsl2_podman_box_pubkey
-Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d Ubuntu -- sh -c &#x27;tr -d \\015 | podman secret create wsl2_podman_box_pubkey -&#x27;
+Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d Ubuntu -- podman secret create wsl2_podman_box_pubkey -
 
 @&quot;
 
@@ -45240,7 +45257,7 @@ Use **`./sandbox.sh mode &lt;preset&gt;`** to switch cleanly between security po
 - **Custom `PROXY_PROFILES` persist across reboots:** Running `./sandbox.sh start` after a Windows reboot keeps the active allowlist inside `WSL2-Podman-Proxy` without needing to re-specify `PROXY_PROFILES`. Pass `PROXY_PROFILES=core,bio,ml,agents ./sandbox.sh reload-proxy` whenever you want to update domains live.
 - **Verify anytime:** Run `./sandbox.sh check` on the host and `./sandbox.sh audit` inside a running container (`CapEff: 0000000000000000`, `NoNewPrivs: 1`, `ro` rootfs in Level 2).
 - **Zero-Trust CLI API Keys (Desktop vs. CLI):** Desktop IDE Remote-SSH keeps API keys on Windows naturally. For **CLI agents inside containers** (`claude`, `opencode`, `codex`), avoid storing real billing keys inside the box: run a lightweight **LiteLLM proxy** on the WSL2 host (`chmod 600 ~/.llm.env`) and pass a dummy key (`sk-sandbox-fake-key`) into the sandbox.
-- **Nuances:** Squid filters domain/SNI (not URL paths, so `.github.com` permits HTTPS pushes); depending on host `aardvark-dns`, use `mode offline` when analyzing strict zero-exfiltration datasets. Pass `PERSIST_HOST_KEY=1` only if you intentionally want a persistent Level 2 host key stored under `~/.ssh/host_ed25519_key`.
+- **Nuances:** Squid filters domain/SNI (not URL paths, so `.github.com` permits HTTPS pushes); depending on host `aardvark-dns`, use `mode offline` when analyzing strict zero-exfiltration datasets. Pass `PERSIST_HOST_KEY=1` only if you intentionally want a persistent Level 2 host key stored under `~/.ssh/host_ed25519_key`. Note: manual Windows PowerShell pipes append `\r\n`, in which case Level 2 automatically falls back to a stripped `/run/sshd/authorized_keys` copy (whereas `setup-win11.ps1` writes pure LF bytes via `base64 -d` so Level 2 uses immutable `/run/secrets/authorized_keys` directly).
 
 &lt;details&gt;
 &lt;summary&gt;Advanced: Raw manual podman run &amp; proxy commands (under the hood)&lt;/summary&gt;
@@ -45364,11 +45381,11 @@ Prefer managing containers from Windows PowerShell &amp; **Podman Desktop UI** (
    .\sandbox.ps1 check
    .\sandbox.ps1 build
    ```
-4. **Windows SSH key + secret (clean LF stripped on Linux side, omit `-N &#x27;&quot;&quot;&#x27;`):**
+4. **Windows SSH key + secret (`entrypoint.sh` strips `\r` safely inside Linux, omit `-N &#x27;&quot;&quot;&#x27;`):**
    ```powershell
    ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\win11_podman_box_ed25519&quot; -C &quot;Win11-Podman-Box&quot;
    podman secret ls   # Run &#x27;podman secret rm win11_podman_box_pubkey&#x27; first only if replacing an existing key
-   Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw | podman machine ssh -- &#x27;tr -d \\015 | podman secret create win11_podman_box_pubkey -&#x27;
+   Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw | podman secret create win11_podman_box_pubkey -
    # Add Host Win11-Podman-Box (HostName 127.0.0.1, Port 2223, User agent, ForwardAgent no, UserKnownHostsFile ~/.ssh/known_hosts_win11_podman_box) to $HOME\.ssh\config
    ```
 5. **Launch, switch modes, audit &amp; export safely:**
@@ -45582,9 +45599,9 @@ Run each gate **in order**, checking whether it is already done before asking th
 Run these checks in **Windows PowerShell** so duplicate keys/config entries never happen:
 1. Check if the dedicated private key already exists (`Test-Path &quot;$HOME\.ssh\wsl2_podman_box_ed25519&quot;` for Path A, or `win11_podman_box_ed25519` for Path B).
    - If missing, either ask the user to run `ssh-keygen -t ed25519 -f &quot;$HOME\.ssh\wsl2_podman_box_ed25519&quot; -C &quot;WSL2-Podman-Box&quot;` (telling them they can press Enter twice for no passphrase or set one), or confirm before generating cleanly.
-2. Pipe **ONLY `.pub`** with clean LF endings (stripped on the Linux side via `tr -d \\015` so PowerShell 5.1 never re-adds `\r\n`) to Podman secret (run `podman secret rm &lt;name&gt;` first only if replacing an existing secret):
-   - Path A: `Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d &lt;DISTRO&gt; -- sh -c &#x27;tr -d \\015 | podman secret create wsl2_podman_box_pubkey -&#x27;`
-   - Path B: `Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw | podman machine ssh -- &#x27;tr -d \\015 | podman secret create win11_podman_box_pubkey -&#x27;`
+2. Pipe **ONLY `.pub`** directly into Podman secret (`entrypoint.sh` strips any Windows `\r` safely inside the container — never pass `tr` through `wsl.exe -- sh -c`; run `podman secret rm &lt;name&gt;` first only if replacing an existing secret):
+   - Path A: `Get-Content &quot;$HOME\.ssh\wsl2_podman_box_ed25519.pub&quot; -Raw | wsl.exe -d &lt;DISTRO&gt; -- podman secret create wsl2_podman_box_pubkey -`
+   - Path B: `Get-Content &quot;$HOME\.ssh\win11_podman_box_ed25519.pub&quot; -Raw | podman secret create win11_podman_box_pubkey -`
 3. **Check `~/.ssh/config` BEFORE appending** (`Select-String -Path &quot;$HOME\.ssh\config&quot; -Pattern &quot;Host WSL2-Podman-Box&quot;` — only append the `Host ...` block if absent, always ensuring `ForwardAgent no`, `IdentitiesOnly yes`, `UserKnownHostsFile ~/.ssh/known_hosts_...`, `StrictHostKeyChecking accept-new`).
 
 ### Gate 6: Launch Container &amp; Run Automated Security Verification
@@ -45727,7 +45744,7 @@ if (Confirm-Step &quot;Copy recipe files to ~/agent-sandbox in $Distro and run c
     if ($DryRun) {
         Write-Host &quot;[DryRun] wsl -d $Distro -- mkdir -p ~/agent-sandbox&quot;
         Write-Host &quot;[DryRun] Push-Location &#x27;$ScriptDir&#x27;; cmd /c &#x27;tar --exclude=keys --exclude=docs --exclude=.git -cf - . | wsl -d $Distro -- tar -xf - -C ~/agent-sandbox&#x27;&quot;
-        Write-Host &quot;[DryRun] wsl -d $Distro -- bash -lc &#x27;cd ~/agent-sandbox &amp;&amp; for f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f `$f ] &amp;&amp; tr -d \\015 &lt; `$f &gt; `$f.lf &amp;&amp; mv `$f.lf `$f; done &amp;&amp; chmod +x entrypoint.sh sandbox.sh proxy/*.sh &amp;&amp; ./sandbox.sh check&#x27;&quot;
+        Write-Host &quot;[DryRun] &#x27;cd ~/agent-sandbox &amp;&amp; sed -i &quot;&quot;s/\r`$//&quot;&quot; *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt &amp;&amp; chmod +x entrypoint.sh sandbox.sh proxy/*.sh &amp;&amp; ./sandbox.sh check #&#x27; | wsl.exe -d $Distro -- bash -s&quot;
         if (-not $SkipBuild) { Write-Host &quot;[DryRun] wsl -d $Distro -- bash -lc &#x27;cd ~/agent-sandbox &amp;&amp; ./sandbox.sh build&#x27;&quot; }
     } else {
         &amp; wsl.exe -d $Distro -- mkdir -p ~/agent-sandbox
@@ -45739,7 +45756,7 @@ if (Confirm-Step &quot;Copy recipe files to ~/agent-sandbox in $Distro and run c
             Pop-Location
         }
         if ($LASTEXITCODE -ne 0) { throw &quot;tar staging into $Distro failed (exit $LASTEXITCODE).&quot; }
-        &amp; wsl.exe -d $Distro -- bash -lc &#x27;cd ~/agent-sandbox &amp;&amp; for f in *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt; do [ -f $f ] &amp;&amp; tr -d \\015 &lt; $f &gt; $f.lf &amp;&amp; mv $f.lf $f; done &amp;&amp; chmod +x entrypoint.sh sandbox.sh proxy/*.sh &amp;&amp; ./sandbox.sh check&#x27;
+        &#x27;cd ~/agent-sandbox &amp;&amp; sed -i &quot;s/\r$//&quot; *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt &amp;&amp; chmod +x entrypoint.sh sandbox.sh proxy/*.sh &amp;&amp; ./sandbox.sh check #&#x27; | &amp; wsl.exe -d $Distro -- bash -s
         if ($LASTEXITCODE -ne 0) { throw &quot;./sandbox.sh check reported failures.&quot; }
         if (-not $SkipBuild) {
             Write-Host &quot;  Building Ubuntu 26.04 container image (first run downloads ~1-2 GB and takes 3-8 minutes)...&quot; -ForegroundColor Cyan
@@ -45764,21 +45781,41 @@ if (Confirm-Step &quot;Configure Windows SSH key ($keyPath), Podman secret, and 
         Write-Host &quot;[DryRun] Would create $keyPath if missing, pipe clean-LF .pub into wsl2_podman_box_pubkey secret, and ensure Host WSL2-Podman-Box in $cfgPath&quot;
     } else {
         New-Item -ItemType Directory -Force -Path $sshDir | Out-Null
+        $keyWasPreserved = $false
         if (-not (Test-Path -LiteralPath $keyPath)) {
             Write-Host &quot;  Press Enter twice for empty passphrase, or type a passphrase:&quot;
             &amp; ssh-keygen -t ed25519 -f $keyPath -C &quot;WSL2-Podman-Box&quot;
             if ($LASTEXITCODE -ne 0) { throw &quot;ssh-keygen failed.&quot; }
         } else {
+            $keyWasPreserved = $true
             Write-Host &quot;  [OK] Existing SSH keypair preserved: $keyPath&quot;
+            if (-not (Test-Path -LiteralPath $pubPath)) {
+                Write-Host &quot;  Deriving missing .pub file from existing private key: $pubPath&quot;
+                $derivedPub = (&amp; ssh-keygen -y -f $keyPath)
+                if ($LASTEXITCODE -ne 0 -or -not $derivedPub) { throw &quot;Failed to derive $pubPath from $keyPath.&quot; }
+                Set-Content -LiteralPath $pubPath -Value $derivedPub -Encoding ascii
+            }
         }
 
-        &amp; wsl.exe -d $Distro -- podman secret exists wsl2_podman_box_pubkey 2&gt;$null
-        if ($LASTEXITCODE -eq 0) {
-            &amp; wsl.exe -d $Distro -- podman secret rm wsl2_podman_box_pubkey | Out-Null
+        &amp; wsl.exe -d $Distro -- sh -c &#x27;podman secret inspect wsl2_podman_box_pubkey &gt;/dev/null 2&gt;&amp;1&#x27;
+        $needCreateSecret = ($LASTEXITCODE -ne 0)
+        if (-not $needCreateSecret) {
+            &amp; wsl.exe -d $Distro -- sh -c &#x27;podman secret rm wsl2_podman_box_pubkey &gt;/dev/null 2&gt;&amp;1&#x27;
+            if ($LASTEXITCODE -eq 0) {
+                $needCreateSecret = $true
+            } elseif ($keyWasPreserved) {
+                Write-Host &quot;  [OK] Existing Podman secret wsl2_podman_box_pubkey is already attached to a container — keeping it.&quot; -ForegroundColor Yellow
+            } else {
+                throw &quot;Podman secret wsl2_podman_box_pubkey is in use by an existing container. Remove the container first (podman rm -f WSL2-Podman-Box) and re-run.&quot;
+            }
         }
-        $pubContent = Get-Content -LiteralPath $pubPath -Raw
-        $pubContent | &amp; wsl.exe -d $Distro -- sh -c &#x27;tr -d \\015 | podman secret create wsl2_podman_box_pubkey -&#x27;
-        if ($LASTEXITCODE -ne 0) { throw &quot;Failed to register Podman secret wsl2_podman_box_pubkey.&quot; }
+        if ($needCreateSecret) {
+            $pubContent = Get-Content -LiteralPath $pubPath -Raw
+            $cleanPub = ($pubContent -replace &quot;`r&quot;, &quot;&quot;)
+            $pubB64 = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($cleanPub))
+            $pubB64 | &amp; wsl.exe -d $Distro -- sh -c &#x27;base64 -d | podman secret create wsl2_podman_box_pubkey -&#x27;
+            if ($LASTEXITCODE -ne 0) { throw &quot;Failed to register Podman secret wsl2_podman_box_pubkey.&quot; }
+        }
 
         if (-not (Test-Path -LiteralPath $cfgPath)) { New-Item -ItemType File -Path $cfgPath | Out-Null }
         $existingCfg = Get-Content -LiteralPath $cfgPath -Raw -ErrorAction SilentlyContinue
@@ -47332,7 +47369,7 @@ function Start-NewBox {
     if ($effectiveMem) { $args += &quot;--memory=$effectiveMem&quot; }
     if ($effectiveCpu) { $args += &quot;--cpus=$effectiveCpu&quot; }
     if ($IoDir) {
-        if ($IoDir -match &#x27;[&quot;`\r\n]&#x27;) { throw &quot;Invalid characters in -IoDir.&quot; }
+        if ($IoDir -match &#x27;[&quot;&#x27;&#x27;`\r\n]&#x27;) { throw &quot;Invalid characters in -IoDir.&quot; }
         if ($IoDir.StartsWith(&quot;/&quot;)) {
             $aclCmd = &quot;mkdir -p &#x27;$IoDir/input&#x27; &#x27;$IoDir/output&#x27; &amp;&amp; chmod 700 &#x27;$IoDir&#x27; &amp;&amp; podman unshare chown ${AgentUid}:${AgentUid} &#x27;$IoDir/output&#x27; &amp;&amp; podman unshare chmod 777 &#x27;$IoDir/output&#x27; &amp;&amp; { if command -v setfacl &gt;/dev/null 2&gt;&amp;1; then podman unshare setfacl -m u:0:rwx,u:${AgentUid}:rwx,m::rwx &#x27;$IoDir/output&#x27; &amp;&amp; podman unshare setfacl -d -m u:0:rwx,u:${AgentUid}:rwx,m::rwx,o::rwx &#x27;$IoDir/output&#x27;; fi; }&quot;
             if ($activeMachine) { &amp; podman machine ssh $activeMachine $aclCmd } else { &amp; podman machine ssh $aclCmd }
@@ -47495,7 +47532,7 @@ function Invoke-SafeExport {
     New-Item -ItemType Directory -Force -Path $ExportDest | Out-Null
 
     if ($IoDir.StartsWith(&quot;/&quot;)) {
-        if ($IoDir -match &#x27;[&quot;`\r\n]&#x27;) { throw &quot;Invalid characters in -IoDir.&quot; }
+        if ($IoDir -match &#x27;[&quot;&#x27;&#x27;`\r\n]&#x27;) { throw &quot;Invalid characters in -IoDir.&quot; }
         $activeMachine = Get-ActivePodmanMachine
         $pyLines = @(
             &quot;import os, stat, sys, tarfile&quot;,
@@ -47920,7 +47957,6 @@ echo &quot;Validated and reloaded Squid allowlist from ${SRC}.&quot;
 # .yarnpkg.com
 # .huggingface.co
 # .hf.co
-# .xethub.hf.co
 # .cloudfront.net
 # .docker.io
 # .cloudflare.com
@@ -47987,7 +48023,6 @@ echo &quot;Validated and reloaded Squid allowlist from ${SRC}.&quot;
 .nvidia.com
 .huggingface.co
 .hf.co
-.xethub.hf.co
 .cloudfront.net
 </code></pre>
 </details>
@@ -48021,7 +48056,6 @@ echo &quot;Validated and reloaded Squid allowlist from ${SRC}.&quot;
   </summary>
   <pre class="file-pre"><code># Rust crates &amp; toolchain domains
 .crates.io
-.static.crates.io
 .rust-lang.org
 </code></pre>
 </details>
@@ -48222,21 +48256,38 @@ Host Win11-Podman-Box
 </div>
 
 <script>
-function copyCode(btn) {
-  const code = btn.closest('.code-wrap').querySelector('pre code').innerText;
-  navigator.clipboard.writeText(code).then(() => {
+function fallbackCopyText(text, onDone) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    onDone();
+  } catch (_) {}
+}
+function copyTextWithFeedback(btn, text) {
+  const markCopied = () => {
     const prev = btn.textContent;
     btn.textContent = 'Copied!';
     setTimeout(() => btn.textContent = prev, 1400);
-  });
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(markCopied).catch(() => fallbackCopyText(text, markCopied));
+  } else {
+    fallbackCopyText(text, markCopied);
+  }
+}
+function copyCode(btn) {
+  const code = btn.closest('.code-wrap').querySelector('pre code').innerText;
+  copyTextWithFeedback(btn, code);
 }
 function copySiblingCode(btn) {
   const code = btn.closest('details').querySelector('pre code').innerText;
-  navigator.clipboard.writeText(code).then(() => {
-    const prev = btn.textContent;
-    btn.textContent = 'Copied!';
-    setTimeout(() => btn.textContent = prev, 1400);
-  });
+  copyTextWithFeedback(btn, code);
 }
 function downloadSiblingCode(btn, filename) {
   const code = btn.closest('details').querySelector('pre code').innerText;
@@ -48257,6 +48308,26 @@ function switchTab(ev, panelId) {
   ev.target.classList.add('active');
   sec.querySelector('#' + panelId).classList.add('active');
 }
+function activateHashTab() {
+  const hash = (window.location.hash || '').slice(1);
+  if (!hash) return;
+  const target = document.getElementById(hash);
+  if (!target) return;
+  const panel = target.classList.contains('tab-panel') ? target : target.closest('.tab-panel');
+  if (panel) {
+    const sec = panel.closest('section');
+    if (sec) {
+      sec.querySelectorAll('.tab-btn').forEach(b => {
+        const oc = b.getAttribute('onclick') || '';
+        b.classList.toggle('active', oc.includes("'" + panel.id + "'"));
+      });
+      sec.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === panel.id));
+    }
+  }
+  setTimeout(() => target.scrollIntoView(), 20);
+}
+window.addEventListener('DOMContentLoaded', activateHashTab);
+window.addEventListener('hashchange', activateHashTab);
 function filterGlossary(q) {
   const needle = q.trim().toLowerCase();
   document.querySelectorAll('#glossary-list .g-item').forEach(el => {

@@ -1,0 +1,20 @@
+ARG BASE_IMAGE=docker.io/library/ubuntu:26.04
+FROM ${BASE_IMAGE}
+
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        squid \
+        socat \
+        ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /run/squid /var/log/squid /etc/squid/custom \
+    && chown -R proxy:proxy /run/squid /var/log/squid
+
+COPY squid.conf /etc/squid/squid.conf
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY reload-allowlist.sh /usr/local/bin/reload-allowlist.sh
+RUN sed -i 's/\r$//' /etc/squid/squid.conf /usr/local/bin/entrypoint.sh /usr/local/bin/reload-allowlist.sh \
+    && chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/reload-allowlist.sh
+
+EXPOSE 3128 2222
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

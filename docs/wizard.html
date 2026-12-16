@@ -1,0 +1,2283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows 11 AI Coding Sandbox — Interactive Setup Wizard</title>
+<style>
+  :root {
+    --navy: #0f2942;
+    --navy-2: #163a5f;
+    --slate: #334155;
+    --muted: #64748b;
+    --border: #dbe4ef;
+    --bg: #f4f7fb;
+    --card: #ffffff;
+    --blue: #2563eb;
+    --blue-bg: #eff6ff;
+    --green: #15803d;
+    --green-bg: #f0fdf4;
+    --amber: #b45309;
+    --amber-bg: #fffbeb;
+    --purple: #6d28d9;
+    --purple-bg: #f5f3ff;
+    --red: #b91c1c;
+    --red-bg: #fef2f2;
+    --code-bg: #0f172a;
+    --code-fg: #e2e8f0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    line-height: 1.58;
+    color: #1e293b;
+    background: var(--bg);
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.88em;
+    background: #eef2f7;
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #0f172a;
+  }
+  .container {
+    max-width: 1020px;
+    margin: 0 auto;
+    padding: 22px 18px 48px;
+  }
+
+  /* Hero */
+  .hero {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%);
+    color: #ffffff;
+    padding: 26px 28px 22px;
+    border-radius: 14px;
+    box-shadow: 0 10px 28px rgba(15, 41, 66, 0.16);
+    margin-bottom: 14px;
+  }
+  .hero h1 {
+    margin: 0 0 8px;
+    font-size: clamp(1.45rem, 2.5vw, 1.95rem);
+    line-height: 1.22;
+  }
+  .hero p {
+    margin: 0 0 14px;
+    color: #dbeafe;
+    max-width: 78ch;
+    font-size: 0.97rem;
+  }
+  .hero-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .hero-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 13px;
+    border-radius: 8px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.1);
+    transition: background 0.15s ease;
+  }
+  .hero-btn:hover { background: rgba(255, 255, 255, 0.2); text-decoration: none; }
+  .hero-btn.primary {
+    background: #ffffff;
+    color: var(--navy);
+    border-color: #ffffff;
+  }
+  .hero-btn.primary:hover { background: #eff6ff; }
+
+  /* 4-Layer Architecture Map */
+  .arch-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .arch-box {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 11px 13px;
+  }
+  .arch-box .arch-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    margin-bottom: 5px;
+  }
+  .arch-box h3 { margin: 0 0 3px; font-size: 0.92rem; color: var(--navy); }
+  .arch-box p { margin: 0; font-size: 0.81rem; color: var(--slate); line-height: 1.42; }
+
+  /* Question Panel */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    margin-bottom: 18px;
+  }
+  .panel-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #eef2f7;
+  }
+  .panel-header h2 {
+    margin: 0;
+    font-size: 1.15rem;
+    color: var(--navy);
+  }
+  .q-block {
+    margin: 14px 0;
+    padding-top: 10px;
+    border-top: 1px dashed #e5ecf4;
+  }
+  .q-block:first-of-type { margin-top: 6px; padding-top: 0; border-top: none; }
+  .q-title {
+    font-weight: 700;
+    font-size: 0.94rem;
+    color: var(--navy);
+    margin-bottom: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .q-hint {
+    font-weight: 400;
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+  .opt-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .opt-btn {
+    cursor: pointer;
+    text-align: left;
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 9px 13px;
+    color: #1e293b;
+    font-size: 0.88rem;
+    transition: all 0.14s ease;
+    flex: 1 1 205px;
+    max-width: 100%;
+  }
+  .opt-btn:hover { border-color: var(--blue); background: var(--blue-bg); }
+  .opt-btn.active {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: #ffffff;
+    box-shadow: 0 3px 10px rgba(15, 41, 66, 0.18);
+  }
+  .opt-main { font-weight: 700; display: block; }
+  .opt-sub { font-size: 0.79rem; opacity: 0.85; display: block; margin-top: 2px; }
+
+  .sub-controls {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    font-size: 0.85rem;
+  }
+  .sub-controls label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--slate);
+  }
+  .script-note {
+    margin-top: 10px;
+    padding: 10px 13px;
+    background: var(--blue-bg);
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    font-size: 0.87rem;
+    color: var(--navy);
+  }
+  .adv-settings {
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid #eef2f7;
+    font-size: 0.88rem;
+  }
+  .adv-settings summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--slate);
+  }
+  .adv-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    margin-top: 10px;
+  }
+  .adv-row input[type="text"] {
+    padding: 6px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.86rem;
+    width: 165px;
+  }
+
+  /* Summary & Progress Bar */
+  .plan-bar {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-left: 5px solid var(--blue);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .plan-meta h3 { margin: 0 0 3px; font-size: 1.04rem; color: var(--navy); }
+  .plan-meta p { margin: 0; font-size: 0.86rem; color: var(--slate); }
+  .progress-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .prog-track {
+    width: 150px;
+    height: 9px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .prog-fill {
+    height: 100%;
+    width: 0%;
+    background: #16a34a;
+    transition: width 0.2s ease;
+  }
+  .prog-text { font-size: 0.84rem; font-weight: 700; color: var(--navy); }
+
+  .btn-sm {
+    cursor: pointer;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: var(--slate);
+    border-radius: 7px;
+    padding: 5px 10px;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .btn-sm:hover { border-color: var(--blue); color: var(--blue); }
+
+  /* Step Cards */
+  .step-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 18px 20px;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    transition: border-color 0.15s ease;
+  }
+  .step-card.done {
+    border-color: #86efac;
+    background: #fcfffd;
+  }
+  .step-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .step-title-wrap {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .step-check {
+    width: 19px;
+    height: 19px;
+    margin-top: 3px;
+    cursor: pointer;
+    accent-color: #16a34a;
+    flex-shrink: 0;
+  }
+  .step-title {
+    margin: 0;
+    font-size: 1.05rem;
+    color: var(--navy);
+    cursor: pointer;
+  }
+  .step-card.done .step-title {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+  .badge-admin { background: var(--red-bg); color: var(--red); border: 1px solid #fecaca; }
+  .badge-ps { background: var(--blue-bg); color: #1d4ed8; border: 1px solid #bfdbfe; }
+  .badge-wsl { background: var(--green-bg); color: var(--green); border: 1px solid #bbf7d0; }
+  .badge-ide { background: var(--purple-bg); color: var(--purple); border: 1px solid #ddd6fe; }
+  .badge-ai { background: var(--amber-bg); color: var(--amber); border: 1px solid #fde68a; }
+
+  .step-desc {
+    margin: 4px 0 10px;
+    color: #334155;
+    font-size: 0.94rem;
+  }
+
+  .code-wrap {
+    margin: 10px 0;
+    border-radius: 9px;
+    overflow: hidden;
+    border: 1px solid #1e293b;
+    background: var(--code-bg);
+  }
+  .code-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #1e293b;
+    color: #cbd5e1;
+    padding: 5px 12px;
+    font-size: 0.77rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .copy-btn {
+    cursor: pointer;
+    background: #334155;
+    color: #ffffff;
+    border: 1px solid #475569;
+    border-radius: 5px;
+    padding: 3px 10px;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+  .copy-btn:hover { background: var(--blue); border-color: var(--blue); }
+  pre {
+    margin: 6px 0;
+    padding: 12px 14px;
+    overflow-x: auto;
+    background: var(--code-bg);
+    color: var(--code-fg);
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.835rem;
+    line-height: 1.5;
+  }
+  .code-wrap pre {
+    margin: 0;
+    border: none;
+    border-radius: 0;
+  }
+  pre code {
+    background: none;
+    color: inherit;
+    padding: 0;
+    font-size: inherit;
+  }
+
+  .verify-box {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 8px;
+    padding: 9px 12px;
+    margin: 10px 0 6px;
+    font-size: 0.86rem;
+    color: #14532d;
+  }
+
+  .step-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #f1f5f9;
+  }
+  .step-more {
+    flex: 1 1 320px;
+    font-size: 0.87rem;
+    color: var(--slate);
+  }
+  .step-more summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--navy-2);
+    user-select: none;
+  }
+  .step-more-body {
+    margin-top: 8px;
+    padding: 10px 12px;
+    background: #f8fafc;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+  }
+  .step-more-body ul {
+    margin: 4px 0 0 18px;
+    padding: 0;
+  }
+  .step-more-body li { margin-bottom: 5px; }
+  .doc-jump {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: var(--blue);
+    background: var(--blue-bg);
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid #dbeafe;
+    white-space: nowrap;
+  }
+  .doc-jump:hover { background: #dbeafe; text-decoration: none; }
+
+  .faq-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .faq-item {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    padding: 11px 13px;
+    font-size: 0.85rem;
+  }
+  .faq-item strong { display: block; color: var(--navy); margin-bottom: 4px; }
+
+  .hidden { display: none !important; }
+
+  footer {
+    margin-top: 2.2rem;
+    padding-top: 1rem;
+    border-top: 1px solid #e2e8f0;
+    font-size: 0.82rem;
+    color: #64748b;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  footer a { color: inherit; text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header class="hero">
+    <h1>Windows 11 AI Coding Sandbox — Interactive Setup Wizard</h1>
+    <p>Build and understand your isolated Linux AI coding environment step by step. By default, every command is shown <strong>openly without black-box wrappers or hidden errors</strong> so you can see exactly what runs, read real outputs, expand explanations, or jump into the full handbook.</p>
+    <div class="hero-links">
+      <a class="hero-btn" href="index.html">&larr; Simple Quick-Start Page (index.html)</a>
+      <a class="hero-btn primary" href="Agent_Sandbox_Guide_Win11.html">Open Full Reference Guide (18 Sections + 9 Diagrams) &rarr;</a>
+      <a class="hero-btn" href="Agent_Sandbox_Guide_Win11.docx">Word Handout (.docx)</a>
+      <a class="hero-btn" href="Agent_Sandbox_QuickStart.pptx">Quick-Start Slides (5p, .pptx)</a>
+      <a class="hero-btn" href="Agent_Sandbox_Presentation.pptx">Full Slides (20p, .pptx)</a>
+      <a class="hero-btn" href="https://github.com/BaslerLab/Agent-SandBox-Setup" target="_blank" rel="noopener">GitHub Repository</a>
+    </div>
+  </header>
+
+  <section class="arch-strip" aria-label="4-layer architecture overview">
+    <div class="arch-box">
+      <span class="arch-tag" style="background:var(--blue-bg);color:#1d4ed8;">Layer 1 &middot; Windows 11</span>
+      <h3>Your PC &amp; Files (Protected)</h3>
+      <p>Windows files, browser cookies, personal SSH keys, and desktop apps stay outside Linux.</p>
+    </div>
+    <div class="arch-box">
+      <span class="arch-tag" style="background:var(--purple-bg);color:var(--purple);">Layer 2 &middot; Isolation Wall</span>
+      <h3>No C:\ Mount &amp; No Interop</h3>
+      <p><code>[automount]</code> and <code>[interop]</code> are off so Linux code cannot touch <code>C:\</code> or launch <code>.exe</code> tools.</p>
+    </div>
+    <div class="arch-box">
+      <span class="arch-tag" style="background:var(--green-bg);color:var(--green);">Layer 3 &middot; Ubuntu WSL2 (Starter)</span>
+      <h3>Isolated Linux VM (Default)</h3>
+      <p>Start here in ~5 min with a clean Linux workspace (<code>~/workspace</code>) &mdash; map drive <code>Z:</code> and connect Desktop AI apps or CLI agents.</p>
+    </div>
+    <div class="arch-box">
+      <span class="arch-tag" style="background:var(--amber-bg);color:var(--amber);">Layer 4 &middot; Podman Box (Upgrade)</span>
+      <h3>Throwaway OS + GPU + Remote-SSH</h3>
+      <p>Optional next step: add Rootless Podman for 2-sec OS resets, Desktop Remote-SSH, GPU CDI &amp; Squid.</p>
+    </div>
+  </section>
+
+  <div role="note" style="background:#fef2f2;border:2px solid #fca5a5;border-left:6px solid #b91c1c;border-radius:10px;padding:14px 18px;margin-bottom:16px;font-size:.92rem;color:#7f1d1d;line-height:1.5;">
+    <div style="font-weight:800;font-size:.98rem;color:#991b1b;margin-bottom:4px;">&#9888; WARNING &mdash; NOT AN APPROVED SYSTEM (Public &amp; Non-Sensitive Experimentation Only)</div>
+    This sandbox and proxy guide has <strong>not</strong> undergone a University of Basel <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Data-protection-review.html" target="_blank" rel="noopener" style="color:#991b1b;font-weight:600;text-decoration:underline;">Data Protection Review</a> (DPO + CISO protection needs analysis / DPIA) and carries <strong>no Commissioned Data Processing Contract / Data Processing Agreement (CDPC / DPA)</strong> for external cloud LLMs&mdash;it is <strong>not approved, reviewed, or certified in any way</strong> as an institutional service. It exists solely to make local testing, coding, and experimentation with non-personal / public data safer for your workstation. <strong>Never</strong> use it with Confidential (Class II: e.g., personal, HR/student, or unpublished sensitive research data) or Secret (Class III: e.g., medical/patient/genetic/HRA data, confidential contracts, or keys/credentials)&mdash;note that <strong>pseudonymized data is still personal data</strong> under <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Legal-grounds.html" target="_blank" rel="noopener" style="color:#991b1b;font-weight:600;text-decoration:underline;">Basel-Stadt IDG-BS / Swiss FADP / EU-GDPR</a> and mixed folders inherit the highest protection class&mdash;because external LLMs still receive accessed context, and university members bear joint responsibility under the mandatory data &amp; information classification directive (effective Oct 1, 2025). Official UniBas resources: <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection.html" target="_blank" rel="noopener" style="color:#991b1b;font-weight:600;text-decoration:underline;">Data Protection Portal</a> &bull; <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Data-protection-review.html" target="_blank" rel="noopener" style="color:#991b1b;font-weight:600;text-decoration:underline;">Approval of New IT Services</a> &bull; <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Data-protection-in-teaching-and-research.html" target="_blank" rel="noopener" style="color:#991b1b;font-weight:600;text-decoration:underline;">Teaching &amp; Research (CDPC)</a> &bull; <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Data-protection-Glossary-and-FAQ.html" target="_blank" rel="noopener" style="color:#991b1b;font-weight:600;text-decoration:underline;">Glossary &amp; FAQ</a> &bull; <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/E-learning-Tool-and-training.html" target="_blank" rel="noopener" style="color:#991b1b;font-weight:600;text-decoration:underline;">Trainings</a> &mdash; contact <a href="mailto:datenschutz@unibas.ch" style="color:#991b1b;font-weight:600;text-decoration:underline;">datenschutz@unibas.ch</a> (<code>+41 61 207 31 22</code>).
+  </div>
+
+  <section class="panel" aria-label="Setup questions">
+    <div class="panel-header">
+      <h2>Configure Your Setup</h2>
+      <button type="button" class="btn-sm" onclick="resetWizard()">Reset Answers &amp; Progress</button>
+    </div>
+    <div class="script-note" style="margin-top:0;margin-bottom:14px;">
+      <strong>Beginner Quick Start:</strong> Already set to the simplest default (<strong>Ubuntu WSL2 only &mdash; no Podman, no GPU setup</strong>). Scroll down to <strong>Step 1</strong> to get a safe Linux workspace running in ~5 minutes, then switch Question 2 to <strong>Rootless Podman</strong> anytime you want throwaway OS containers, 2-second resets, or Desktop Remote-SSH.
+    </div>
+
+    <div class="q-block">
+      <div class="q-title"><span class="q-num">1.</span> How do you want to run the steps?</div>
+      <div class="opt-grid" data-group="style">
+        <button type="button" class="opt-btn active" data-val="transparent" onclick="setOpt('style','transparent')">
+          <span class="opt-main">Step-by-step transparent (Default)</span>
+          <span class="opt-sub">Copy-paste each command and read the output as you go</span>
+        </button>
+        <button type="button" class="opt-btn" data-val="helper" onclick="setOpt('style','helper')">
+          <span class="opt-main">Convenience scripts (sandbox.sh / .ps1)</span>
+          <span class="opt-sub">Short wrappers + mode switching, audit &amp; safe export</span>
+        </button>
+        <button type="button" class="opt-btn" data-val="agent" onclick="setOpt('style','agent')">
+          <span class="opt-main">Let my AI coding agent guide me</span>
+          <span class="opt-sub">1 custom prompt for Antigravity / Claude / Codex</span>
+        </button>
+        <button type="button" class="opt-btn" data-val="script" onclick="setOpt('style','script')">
+          <span class="opt-main">Interactive Win11 installer</span>
+          <span class="opt-sub">Runs setup-win11.ps1 (Path A Golden Path)</span>
+        </button>
+      </div>
+      <div class="script-note hidden" id="script-mode-note">
+        <strong>Path A Golden Path Installer:</strong> <code>setup-win11.ps1</code> automates <strong>Path A (Ubuntu WSL2, Level 1, Auto-GPU, Direct Internet)</strong> while explaining every boundary interactively. After building, you can switch to Level 2 or Squid Proxy anytime via <code>./sandbox.sh mode ...</code>.
+      </div>
+    </div>
+
+    <div class="q-block" id="q-path-block">
+      <div class="q-title"><span class="q-num">2.</span> Choose your isolation level &amp; host path <span class="q-hint">Start with Ubuntu WSL2 Only (simplest); upgrade to Podman anytime without redoing WSL2.</span></div>
+      <div class="opt-grid" data-group="path">
+        <button type="button" class="opt-btn active" data-val="wsl_only" onclick="setOpt('path','wsl_only')">
+          <span class="opt-main">Stage 1: Ubuntu WSL2 Only (Simplest / Default)</span>
+          <span class="opt-sub">No Podman or GPU setup &mdash; disconnects Windows C:\ in ~5 min; upgrade later</span>
+        </button>
+        <button type="button" class="opt-btn" data-val="wsl2" onclick="setOpt('path','wsl2')">
+          <span class="opt-main">Stage 3 &mdash; Path A: Ubuntu WSL2 + Rootless Podman</span>
+          <span class="opt-sub">Adds throwaway OS containers, 2-sec reset, Desktop Remote-SSH, GPU CDI &amp; Squid</span>
+        </button>
+        <button type="button" class="opt-btn" data-val="win11" onclick="setOpt('path','win11')">
+          <span class="opt-main">Stage 3 &mdash; Path B: Windows 11 Podman Desktop</span>
+          <span class="opt-sub">Manage Podman containers natively from PowerShell (port 2223)</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="q-block" id="q-gpu-block">
+      <div class="q-title"><span class="q-num">3.</span> Do you have an NVIDIA GPU (RTX / CUDA) on this PC?</div>
+      <div class="opt-grid" data-group="gpu">
+        <button type="button" class="opt-btn active" data-val="off" onclick="setOpt('gpu','off')">
+          <span class="opt-main">No NVIDIA GPU / CPU-only (Simplest / Default)</span>
+          <span class="opt-sub">Skips GPU driver toolkit steps and launches cleanly</span>
+        </button>
+        <button type="button" class="opt-btn" data-val="auto" onclick="setOpt('gpu','auto')">
+          <span class="opt-main">Yes &mdash; Enable NVIDIA GPU (CDI passthrough)</span>
+          <span class="opt-sub">Includes GPU toolkit setup; attaches /dev/dxg into container</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="q-block" id="q-wsl-block">
+      <div class="q-title"><span class="q-num">4.</span> Is Ubuntu WSL2 already set up on your Windows 11 PC?</div>
+      <div class="opt-grid" data-group="wsl">
+        <button type="button" class="opt-btn active" data-val="fresh" onclick="setOpt('wsl','fresh')">
+          <span class="opt-main">Not installed yet (or unsure)</span>
+          <span class="opt-sub">Starts cleanly with checking / installing Ubuntu WSL2</span>
+        </button>
+        <button type="button" class="opt-btn" data-val="installed" onclick="setOpt('wsl','installed')">
+          <span class="opt-main">Ubuntu WSL2 installed (stock defaults)</span>
+          <span class="opt-sub">Disconnect C:\ automount &amp; interop (plus Podman if Stage 3)</span>
+        </button>
+        <button type="button" class="opt-btn" data-val="ready" onclick="setOpt('wsl','ready')">
+          <span class="opt-main">Already isolated (C:\ unmounted)</span>
+          <span class="opt-sub">Skip WSL2 install &amp; C:\ disconnect and jump straight to next steps</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="q-block" id="q-sec-block">
+      <div class="q-title"><span class="q-num">5.</span> Security strictness &amp; internet access <span class="q-hint">Watch the container flags update live as you click!</span></div>
+      <div class="opt-grid" id="sec-grid" data-group="level">
+        <button type="button" class="opt-btn active" data-val="l1" onclick="setOpt('level','l1')">
+          <span class="opt-main">Level 1: Standard (Recommended Start)</span>
+          <span class="opt-sub">Agent can install Linux packages inside the container; Windows C:\ stays hidden</span>
+        </button>
+        <button type="button" class="opt-btn" data-val="l2" onclick="setOpt('level','l2')">
+          <span class="opt-main">Level 2: Hardened (Read-Only OS, No sudo)</span>
+          <span class="opt-sub">--cap-drop=ALL, read-only rootfs, no privilege escalation</span>
+        </button>
+        <button type="button" class="opt-btn" data-val="l3" onclick="setOpt('level','l3')">
+          <span class="opt-main">Level 3: Air-Gapped (--network none)</span>
+          <span class="opt-sub">Zero internet; best for testing untrusted repos or offline local runs</span>
+        </button>
+      </div>
+
+      <div class="opt-grid" id="net-grid" data-group="net" style="margin-top:8px;">
+        <button type="button" class="opt-btn active" data-val="direct" onclick="setOpt('net','direct')">
+          <span class="opt-main">Direct Internet (Default)</span>
+          <span class="opt-sub">Full package &amp; API access inside the sandbox</span>
+        </button>
+        <button type="button" class="opt-btn" data-val="proxy" onclick="setOpt('net','proxy')">
+          <span class="opt-main">Squid Domain Allowlist Proxy</span>
+          <span class="opt-sub">Blocks unknown domains while allowing PyPI / GitHub / AI APIs</span>
+        </button>
+      </div>
+
+      <div class="sub-controls hidden" id="proxy-profiles-box">
+        <strong>Allowed domain profiles:</strong>
+        <label><input type="checkbox" checked onchange="toggleProfile('core', this.checked)"> <code>core</code> (Ubuntu, GitHub, PyPI, uv/Astral, Google/Antigravity)</label>
+        <label><input type="checkbox" checked onchange="toggleProfile('bio', this.checked)"> <code>bio</code> (Bioconda, Pixi, R, NCBI, UniProt, RCSB)</label>
+        <label><input type="checkbox" checked onchange="toggleProfile('ml', this.checked)"> <code>ml</code> (PyTorch, NVIDIA CUDA, HuggingFace)</label>
+        <label><input type="checkbox" checked onchange="toggleProfile('agents', this.checked)"> <code>agents</code> (Anthropic, Claude, OpenAI, OpenCode, Antigravity CLI, npm)</label>
+        <label><input type="checkbox" onchange="toggleProfile('rust', this.checked)"> <code>rust</code> (crates.io, rustup)</label>
+      </div>
+      <div role="note" style="margin-top:12px;background:#fef2f2;border:2px solid #fca5a5;border-left:6px solid #b91c1c;border-radius:8px;padding:12px 16px;font-size:.88rem;color:#7f1d1d;line-height:1.5;">
+        <div style="font-weight:800;color:#991b1b;margin-bottom:3px;">&#9888; WARNING &mdash; EVEN MAXIMUM PROTECTION IS NOT AN APPROVED SYSTEM FOR CONFIDENTIAL OR SECRET DATA</div>
+        Even at Stage 4 / Level 3 (<code>--read-only</code>, Squid domain allowlists, or <code>--network none</code>), this setup has <strong>not</strong> passed a DPO + CISO <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Data-protection-review.html" target="_blank" rel="noopener" style="color:#991b1b;font-weight:600;text-decoration:underline;">Data Protection Review</a> / protection needs analysis and has <strong>no <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Data-protection-in-teaching-and-research.html" target="_blank" rel="noopener" style="color:#991b1b;font-weight:600;text-decoration:underline;">CDPC / DPA</a></strong>&mdash;it is <strong>not approved, reviewed, or certified in any way</strong> for Confidential (Class II) or Secret (Class III) data (including personal, <strong>pseudonymized</strong>, HR/student, unpublished sensitive research, patient/medical/genetic, or contract-bound data; mixed folders inherit the highest class). Local controls only limit workstation risk during experimentation while external LLMs still receive accessed context. Consult the <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection.html" target="_blank" rel="noopener" style="color:#991b1b;font-weight:600;text-decoration:underline;">UniBas Data Protection Portal</a>, <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Data-protection-Glossary-and-FAQ.html" target="_blank" rel="noopener" style="color:#991b1b;font-weight:600;text-decoration:underline;">Glossary &amp; FAQ</a>, <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/E-learning-Tool-and-training.html" target="_blank" rel="noopener" style="color:#991b1b;font-weight:600;text-decoration:underline;">Trainings</a>, and <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Legal-grounds.html" target="_blank" rel="noopener" style="color:#991b1b;font-weight:600;text-decoration:underline;">Legal Grounds</a>, or contact <a href="mailto:datenschutz@unibas.ch" style="color:#991b1b;font-weight:600;text-decoration:underline;">datenschutz@unibas.ch</a> (<code>+41 61 207 31 22</code>).
+      </div>
+    </div>
+
+    <div class="q-block" id="q-ide-block">
+      <div class="q-title"><span class="q-num">6.</span> Which app will you use inside the sandbox?</div>
+      <div class="opt-grid" data-group="ide">
+        <button type="button" class="opt-btn" data-val="antigravity" onclick="setOpt('ide','antigravity')">
+          <span class="opt-main">Antigravity Desktop</span>
+          <span class="opt-sub">Remote-SSH GUI window</span>
+        </button>
+        <button type="button" class="opt-btn" data-val="claude" onclick="setOpt('ide','claude')">
+          <span class="opt-main">Claude Desktop / Code</span>
+          <span class="opt-sub">Code tab &rarr; SSH</span>
+        </button>
+        <button type="button" class="opt-btn active" data-val="opencode" onclick="setOpt('ide','opencode')">
+          <span class="opt-main">OpenCode Desktop / CLI</span>
+          <span class="opt-sub">Connect to sandbox via SSH or terminal</span>
+        </button>
+        <button type="button" class="opt-btn" data-val="ssh" onclick="setOpt('ide','ssh')">
+          <span class="opt-main">Plain Terminal SSH + tmux</span>
+          <span class="opt-sub">Lightweight CLI workflow</span>
+        </button>
+      </div>
+      <div class="script-note" id="ide-wsl-note" style="margin-top:8px;">
+        <strong>Stage 1 (Isolated WSL2):</strong> <strong>Antigravity Desktop</strong> (<strong>Connect to WSL</strong>) and <strong>Claude Desktop</strong> (<strong>Code</strong> &rarr; <strong>Environment: WSL</strong>) connect directly to Ubuntu <code>~/workspace</code> (and <strong>OpenCode</strong> runs via <code>opencode</code> / <code>opencode serve</code> inside Ubuntu; use <code>Z:</code> only for File Explorer drag-and-drop). Switch Question 2 above to <strong>Stage 3 &mdash; Rootless Podman</strong> anytime for 2-second OS resets, multi-project containers, or Squid allowlist proxy.
+      </div>
+    </div>
+
+    <details class="adv-settings" id="adv-settings">
+      <summary>Optional tweaks (Ubuntu WSL2 distro name &amp; file staging method)</summary>
+      <div class="adv-row" id="distro-row">
+        <label for="distro-input"><strong>WSL2 Distro Name:</strong></label>
+        <input id="distro-input" type="text" value="Ubuntu" oninput="setDistro(this.value)" placeholder="Ubuntu">
+        <span class="q-hint">Default <code>Ubuntu</code> installs current LTS (26.04 after 26.04.1); use <code>Ubuntu-26.04</code> to pin explicitly (check <code>wsl --list --online</code>).</span>
+      </div>
+      <div class="adv-row" id="fetch-row">
+        <strong>How to get recipe files into Ubuntu WSL2:</strong>
+        <label><input type="radio" name="fetch" value="git" checked onchange="setOpt('fetch','git')"> <code>git clone</code> from GitHub (Recommended)</label>
+        <label><input type="radio" name="fetch" value="tar" onchange="setOpt('fetch','tar')"> Stream local Windows folder via <code>tar</code></label>
+        <label><input type="radio" name="fetch" value="offline" onchange="setOpt('fetch','offline')"> Offline self-unpacking script (<code>bootstrap_wsl2.sh</code>)</label>
+      </div>
+    </details>
+  </section>
+
+  <div class="plan-bar" id="plan-bar">
+    <div class="plan-meta">
+      <h3 id="plan-title">Your Tailored Setup Plan</h3>
+      <p id="plan-subtitle">Progress is saved in your browser (safe across Windows reboots).</p>
+    </div>
+    <div class="progress-wrap">
+      <div class="prog-track"><div class="prog-fill" id="prog-fill"></div></div>
+      <span class="prog-text" id="prog-text">0 / 0 done</span>
+      <button type="button" class="btn-sm" onclick="toggleAllDetails(true)">Expand all details</button>
+      <button type="button" class="btn-sm" onclick="toggleAllDetails(false)">Collapse all</button>
+    </div>
+  </div>
+  <div class="script-note" style="margin-top:0;margin-bottom:14px;">
+    <strong>New to terminals?</strong> For <strong>Windows PowerShell</strong> steps, press the Windows key, type <code>PowerShell</code>, and open <strong>Windows PowerShell</strong> (use <em>Run as Administrator</em> only when a red Admin badge is shown). For <strong>Ubuntu WSL2</strong> steps, open <strong>Ubuntu</strong> from the Start menu. Click <strong>Copy</strong> on any box and right-click in the terminal to paste.
+  </div>
+
+  <div id="steps-container"></div>
+
+  <footer>
+    <span>Created by <a href="https://www.biozentrum.unibas.ch/basler" target="_blank" rel="noopener">Marek Basler</a> (developed with Antigravity) &middot; MIT License.</span>
+    <span><a href="Agent_Sandbox_Guide_Win11.html">Full Reference Guide</a> &middot; <a href="https://github.com/BaslerLab/Agent-SandBox-Setup" target="_blank" rel="noopener">GitHub</a></span>
+  </footer>
+
+</div>
+
+<script>
+const STORAGE_KEY = 'sandbox_wizard_v4';
+const REPO_URL = 'https://github.com/BaslerLab/Agent-SandBox-Setup';
+const REPO_GIT = REPO_URL + '.git';
+
+const DEFAULT_STATE = {
+  style: 'transparent',
+  path: 'wsl_only',
+  gpu: 'off',
+  wsl: 'fresh',
+  level: 'l1',
+  net: 'direct',
+  profiles: ['core', 'bio', 'ml', 'agents'],
+  ide: 'opencode',
+  distro: 'Ubuntu',
+  fetch: 'git',
+  done: {}
+};
+
+let state = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    const parsed = JSON.parse(raw);
+    const normPath = ['wsl_only', 'wsl2', 'win11'].includes(parsed.path) ? parsed.path : 'wsl_only';
+    return {
+      ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
+      ...parsed,
+      path: normPath,
+      profiles: Array.isArray(parsed.profiles) ? parsed.profiles : ['core', 'bio', 'ml', 'agents'],
+      done: (parsed.done && typeof parsed.done === 'object') ? parsed.done : {}
+    };
+  } catch (_) {
+    return JSON.parse(JSON.stringify(DEFAULT_STATE));
+  }
+}
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+}
+
+function sanitizeDistro(raw) {
+  const cleaned = (raw || '').replace(/[^A-Za-z0-9._-]/g, '');
+  return cleaned || 'Ubuntu';
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function setOpt(key, val) {
+  state[key] = val;
+  saveState();
+  syncControls();
+  render();
+}
+
+function setDistro(val) {
+  state.distro = val;
+  saveState();
+  render();
+}
+
+function toggleProfile(name, checked) {
+  const set = new Set(state.profiles);
+  if (checked) set.add(name);
+  else set.delete(name);
+  if (set.size === 0) set.add('core');
+  state.profiles = Array.from(set);
+  saveState();
+  syncControls();
+  render();
+}
+
+function toggleStepDone(id, checked) {
+  state.done[id] = !!checked;
+  saveState();
+  updateProgressAndStyles();
+}
+
+function toggleAllDetails(open) {
+  document.querySelectorAll('#steps-container details.step-more').forEach(d => {
+    d.open = open;
+  });
+}
+
+function resetWizard() {
+  state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+  saveState();
+  syncControls();
+  render();
+}
+
+function syncControls() {
+  ['style', 'path', 'gpu', 'wsl', 'level', 'net', 'ide'].forEach(group => {
+    document.querySelectorAll(`.opt-grid[data-group="${group}"] .opt-btn`).forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.val === state[group]);
+    });
+  });
+
+  const isScript = state.style === 'script';
+  const isWslOnly = !isScript && state.path === 'wsl_only';
+  const isWslOrScript = isScript || state.path === 'wsl2' || state.path === 'wsl_only';
+  const showFetchRow = !isScript && state.path === 'wsl2' && (state.style === 'transparent' || state.style === 'helper');
+
+  document.getElementById('script-mode-note').classList.toggle('hidden', !isScript);
+  document.getElementById('q-path-block').classList.toggle('hidden', isScript);
+  document.getElementById('q-gpu-block').classList.toggle('hidden', isScript || isWslOnly);
+  document.getElementById('q-wsl-block').classList.toggle('hidden', !isWslOrScript);
+  document.getElementById('q-sec-block').classList.toggle('hidden', isScript || isWslOnly);
+  document.getElementById('sec-grid').classList.toggle('hidden', isScript || isWslOnly);
+  document.getElementById('net-grid').classList.toggle('hidden', isScript || isWslOnly || state.level === 'l3');
+  document.getElementById('proxy-profiles-box').classList.toggle('hidden', isScript || isWslOnly || state.level === 'l3' || state.net !== 'proxy');
+  document.getElementById('q-ide-block').classList.toggle('hidden', isScript || (!isWslOnly && state.level === 'l3'));
+  document.getElementById('ide-wsl-note').classList.toggle('hidden', !isWslOnly);
+  document.getElementById('distro-row').classList.toggle('hidden', !isWslOrScript);
+  document.getElementById('fetch-row').classList.toggle('hidden', !showFetchRow);
+  document.getElementById('adv-settings').classList.toggle('hidden', !isWslOrScript && !showFetchRow);
+
+  const ideLabels = isWslOnly
+    ? {
+        antigravity: ['Antigravity Desktop / CLI', 'Connect directly to Ubuntu WSL2 or agy CLI'],
+        claude: ['Claude Desktop / CLI', 'Connect directly to Ubuntu WSL2 or claude CLI'],
+        opencode: ['OpenCode (Ubuntu CLI / Serve)', 'Run opencode or opencode serve directly inside Ubuntu WSL2'],
+        ssh: ['Plain Ubuntu Terminal + tmux', 'Clean workspace without an AI assistant']
+      }
+    : {
+        antigravity: ['Antigravity Desktop', 'Remote-SSH GUI window'],
+        claude: ['Claude Desktop / Code', 'Code tab \u2192 SSH'],
+        opencode: ['OpenCode Desktop / CLI', 'Connect via SSH or terminal'],
+        ssh: ['Plain Terminal SSH + tmux', 'Lightweight CLI workflow']
+      };
+  document.querySelectorAll('.opt-grid[data-group="ide"] .opt-btn').forEach(btn => {
+    const pair = ideLabels[btn.dataset.val];
+    if (pair) {
+      btn.querySelector('.opt-main').textContent = pair[0];
+      btn.querySelector('.opt-sub').textContent = pair[1];
+    }
+  });
+
+  let qNum = 1;
+  document.querySelectorAll('.q-block').forEach(block => {
+    if (!block.classList.contains('hidden')) {
+      const span = block.querySelector('.q-num');
+      if (span) span.textContent = (qNum++) + '.';
+    }
+  });
+
+  document.getElementById('distro-input').value = state.distro;
+  document.querySelectorAll('input[name="fetch"]').forEach(r => {
+    r.checked = (r.value === state.fetch);
+  });
+  document.querySelectorAll('#proxy-profiles-box input[type="checkbox"]').forEach(cb => {
+    const m = cb.parentElement.textContent.trim().match(/^(core|bio|ml|agents|rust)\b/);
+    if (m) cb.checked = state.profiles.includes(m[1]);
+  });
+}
+
+function whereBadge(where) {
+  const map = {
+    admin: ['Windows PowerShell (Run as Admin)', 'badge-admin'],
+    ps: ['Windows PowerShell', 'badge-ps'],
+    wsl: ['Ubuntu WSL2 Terminal', 'badge-wsl'],
+    ide: ['Desktop App / IDE', 'badge-ide'],
+    ai: ['AI Assistant Chat', 'badge-ai']
+  };
+  const [label, cls] = map[where] || ['Terminal', 'badge-ps'];
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+
+function podmanFlagBullets(hardened, needProxy, isAirGap, useGpu, port, boxSshPort, boxName) {
+  const out = [
+    `<code>--init</code>, <code>--tz=local</code>, <code>--dns-search=.</code>: clean signal/zombie reaping, matching clock, and blocking local LAN search-domain DNS leaks.`,
+    `<code>--security-opt=mask=/proc/kallsyms</code> &amp; <code>/proc/modules</code>: hides host kernel symbol/module tables.`,
+    `<code>--pids-limit=${hardened ? '1000' : '1024'}</code> &amp; <code>--shm-size=2g</code>: blocks fork-bombs while giving PyTorch DataLoaders 2 GB shared memory.`,
+    `<code>--secret ...,target=authorized_keys,mode=0444</code>: injects ONLY your public SSH key read-only.`,
+    `<code>-v ${boxName === 'Win11-Podman-Box' ? 'win11-podman-home' : 'wsl2-podman-home'}:/home/agent</code>: keeps workspace files persistent even if you delete/rebuild the container.`
+  ];
+  if (hardened) {
+    out.push(`<code>--user 1000:1000 --cap-drop=ALL --security-opt=no-new-privileges=true --read-only</code>: runs unprivileged <code>sshd</code> on port 2222 with an immutable OS root filesystem, RAM tmpfs mounts, masked <code>sudo/su/mount</code>, and 16 GB / 4 CPU caps.`);
+  }
+  if (useGpu) {
+    out.push(`<code>--device nvidia.com/gpu=all --security-opt=label=disable</code>: attaches your Windows NVIDIA RTX GPU via CDI.`);
+  }
+  if (isAirGap) {
+    out.push(`<code>--network none</code>: cuts all networking completely (use <code>podman exec</code> to enter).`);
+  } else if (needProxy) {
+    out.push(`<code>--network ...</code> + proxy env vars: forces all outbound HTTP/HTTPS through Squid on the <code>--internal</code> network.`);
+  } else {
+    out.push(`<code>-p 127.0.0.1:${port}:${boxSshPort}</code>: binds SSH strictly to localhost (unreachable from your LAN).`);
+    if (hardened) {
+      out.push(`<code>--network=pasta:--no-map-gw</code>: prevents pasta from exposing the host gateway IP to the container (use <code>--network=slirp4netns:allow_host_loopback=false</code> on Podman &lt; 5).`);
+    }
+  }
+  return out;
+}
+
+function buildPodmanRunCmdBash(isPathB) {
+  const box = isPathB ? 'Win11-Podman-Box' : 'WSL2-Podman-Box';
+  const proxyName = isPathB ? 'Win11-Podman-Proxy' : 'WSL2-Podman-Proxy';
+  const netName = isPathB ? 'win11-podman-net' : 'wsl2-podman-net';
+  const vol = isPathB ? 'win11-podman-home' : 'wsl2-podman-home';
+  const secret = isPathB ? 'win11_podman_box_pubkey' : 'wsl2_podman_box_pubkey';
+  const port = isPathB ? 2223 : 2222;
+  const hardened = state.level === 'l2' || state.level === 'l3';
+  const boxSshPort = hardened ? 2222 : 22;
+
+  const lines = [
+    `podman volume exists ${vol} || podman volume create ${vol}`,
+    `podman rm -f --ignore ${box}`
+  ];
+  if (hardened && state.level !== 'l3' && state.net !== 'proxy') {
+    lines.push(`# Note: On Ubuntu 24.04 (Podman 4.x), replace --network=pasta:--no-map-gw with --network=slirp4netns:allow_host_loopback=false`);
+  }
+  lines.push(
+    `podman run -d \\`,
+    `  --name ${box} \\`,
+    `  --hostname ${box} \\`,
+    `  --init \\`,
+    `  --tz=local \\`,
+    `  --dns-search=. \\`,
+    `  --security-opt=mask=/proc/kallsyms \\`,
+    `  --security-opt=mask=/proc/modules \\`,
+    `  --pids-limit=${hardened ? '1000' : '1024'} \\`,
+    `  --shm-size=2g \\`,
+    `  --secret ${secret},target=authorized_keys,mode=0444 \\`,
+    `  -v ${vol}:/home/agent \\`
+  );
+
+  if (hardened) {
+    lines.push(
+      `  --user 1000:1000 \\`,
+      `  --cap-drop=ALL \\`,
+      `  --security-opt=no-new-privileges=true \\`,
+      `  --read-only \\`,
+      `  --tmpfs /tmp:rw,nosuid,nodev,size=4g \\`,
+      `  --tmpfs /run:rw,nosuid,nodev,uid=1000,gid=1000,mode=0755,size=64m \\`,
+      `  --tmpfs /var/tmp:rw,nosuid,nodev,size=1g \\`,
+      `  --security-opt=mask=/usr/bin/sudo:/usr/bin/su:/usr/bin/mount:/usr/bin/umount:/usr/bin/unshare:/usr/bin/nsenter:/usr/bin/passwd:/usr/bin/gpasswd \\`,
+      `  --memory=16g \\`,
+      `  --cpus=4 \\`
+    );
+  }
+  if (state.gpu === 'auto') {
+    lines.push(`  --device nvidia.com/gpu=all \\`, `  --security-opt=label=disable \\`);
+  }
+  if (state.level === 'l3') {
+    lines.push(`  --network none \\`);
+  } else if (state.net === 'proxy') {
+    const pUrl = `http://${proxyName}:3128`;
+    lines.push(
+      `  --network ${netName} \\`,
+      `  -e SANDBOX_PROXY=${pUrl} \\`,
+      `  -e http_proxy=${pUrl} \\`,
+      `  -e https_proxy=${pUrl} \\`,
+      `  -e HTTP_PROXY=${pUrl} \\`,
+      `  -e HTTPS_PROXY=${pUrl} \\`,
+      `  -e no_proxy=localhost,127.0.0.1,::1 \\`,
+      `  -e NO_PROXY=localhost,127.0.0.1,::1 \\`,
+      `  -e NODE_USE_ENV_PROXY=1 \\`
+    );
+  } else {
+    if (hardened) {
+      lines.push(`  --network=pasta:--no-map-gw \\`);
+    }
+    lines.push(`  -p 127.0.0.1:${port}:${boxSshPort} \\`);
+  }
+  lines.push(`  localhost/agent-sandbox:latest`);
+  return lines.join('\n');
+}
+
+function buildPodmanRunCmdPs(isPathB) {
+  const box = isPathB ? 'Win11-Podman-Box' : 'WSL2-Podman-Box';
+  const proxyName = isPathB ? 'Win11-Podman-Proxy' : 'WSL2-Podman-Proxy';
+  const netName = isPathB ? 'win11-podman-net' : 'wsl2-podman-net';
+  const vol = isPathB ? 'win11-podman-home' : 'wsl2-podman-home';
+  const secret = isPathB ? 'win11_podman_box_pubkey' : 'wsl2_podman_box_pubkey';
+  const port = isPathB ? 2223 : 2222;
+  const hardened = state.level === 'l2' || state.level === 'l3';
+  const boxSshPort = hardened ? 2222 : 22;
+
+  const lines = [
+    `podman volume create --ignore ${vol}`,
+    `podman rm -f --ignore ${box}`,
+    `podman run -d \``,
+    `  --name ${box} \``,
+    `  --hostname ${box} \``,
+    `  --init \``,
+    `  --tz=local \``,
+    `  --dns-search=. \``,
+    `  --security-opt=mask=/proc/kallsyms \``,
+    `  --security-opt=mask=/proc/modules \``,
+    `  --pids-limit=${hardened ? '1000' : '1024'} \``,
+    `  --shm-size=2g \``,
+    `  --secret "${secret},target=authorized_keys,mode=0444" \``,
+    `  -v "${vol}:/home/agent" \``
+  ];
+
+  if (hardened) {
+    lines.push(
+      `  --user 1000:1000 \``,
+      `  --cap-drop=ALL \``,
+      `  --security-opt=no-new-privileges=true \``,
+      `  --read-only \``,
+      `  --tmpfs "/tmp:rw,nosuid,nodev,size=4g" \``,
+      `  --tmpfs "/run:rw,nosuid,nodev,uid=1000,gid=1000,mode=0755,size=64m" \``,
+      `  --tmpfs "/var/tmp:rw,nosuid,nodev,size=1g" \``,
+      `  --security-opt=mask=/usr/bin/sudo:/usr/bin/su:/usr/bin/mount:/usr/bin/umount:/usr/bin/unshare:/usr/bin/nsenter:/usr/bin/passwd:/usr/bin/gpasswd \``,
+      `  --memory=16g \``,
+      `  --cpus=4 \``
+    );
+  }
+  if (state.gpu === 'auto') {
+    lines.push(`  --device nvidia.com/gpu=all \``, `  --security-opt=label=disable \``);
+  }
+  if (state.level === 'l3') {
+    lines.push(`  --network none \``);
+  } else if (state.net === 'proxy') {
+    const pUrl = `http://${proxyName}:3128`;
+    lines.push(
+      `  --network ${netName} \``,
+      `  -e "SANDBOX_PROXY=${pUrl}" \``,
+      `  -e "http_proxy=${pUrl}" \``,
+      `  -e "https_proxy=${pUrl}" \``,
+      `  -e "HTTP_PROXY=${pUrl}" \``,
+      `  -e "HTTPS_PROXY=${pUrl}" \``,
+      `  -e "no_proxy=localhost,127.0.0.1,::1" \``,
+      `  -e "NO_PROXY=localhost,127.0.0.1,::1" \``,
+      `  -e "NODE_USE_ENV_PROXY=1" \``
+    );
+  } else {
+    if (hardened) {
+      lines.push(`  --network=pasta:--no-map-gw \``);
+    }
+    lines.push(`  -p "127.0.0.1:${port}:${boxSshPort}" \``);
+  }
+  lines.push(`  localhost/agent-sandbox:latest`);
+  return lines.join('\n');
+}
+
+function buildTransparentProxyCmdBash() {
+  const hardened = state.level === 'l2' || state.level === 'l3';
+  const boxSshPort = hardened ? 2222 : 22;
+  const profilesCmd = state.profiles.map(p => `proxy-config/profiles/${p}.txt`).join(' ');
+
+  return [
+    `cd ~/agent-sandbox`,
+    `podman rm -f --ignore WSL2-Podman-Box`,
+    `podman network exists wsl2-podman-net || podman network create --internal wsl2-podman-net`,
+    `podman rm -f --ignore WSL2-Podman-Proxy`,
+    `podman create \\`,
+    `  --name WSL2-Podman-Proxy \\`,
+    `  --hostname WSL2-Podman-Proxy \\`,
+    `  --init \\`,
+    `  --network podman \\`,
+    `  --network wsl2-podman-net \\`,
+    `  -p 127.0.0.1:2222:2222 \\`,
+    `  -e SSH_TARGET_HOST=WSL2-Podman-Box \\`,
+    `  -e SSH_TARGET_PORT=${boxSshPort} \\`,
+    `  localhost/agent-proxy:latest`,
+    `cat ${profilesCmd} | grep -v '^#' | grep -v '^$' | sort -u > /tmp/my-allowed-domains.txt`,
+    `podman cp /tmp/my-allowed-domains.txt WSL2-Podman-Proxy:/etc/squid/custom/allowed-domains.txt`,
+    `rm -f /tmp/my-allowed-domains.txt`,
+    `podman start WSL2-Podman-Proxy`
+  ].join('\n');
+}
+
+function buildTransparentProxyCmdPs() {
+  const hardened = state.level === 'l2' || state.level === 'l3';
+  const boxSshPort = hardened ? 2222 : 22;
+  const profList = state.profiles.map(p => `".\\proxy-config\\profiles\\${p}.txt"`).join(', ');
+
+  return [
+    `podman rm -f --ignore Win11-Podman-Box`,
+    `podman network exists win11-podman-net`,
+    `if ($LASTEXITCODE -ne 0) { podman network create --internal win11-podman-net }`,
+    `podman rm -f --ignore Win11-Podman-Proxy`,
+    `podman create \``,
+    `  --name Win11-Podman-Proxy \``,
+    `  --hostname Win11-Podman-Proxy \``,
+    `  --init \``,
+    `  --network "podman" \``,
+    `  --network "win11-podman-net" \``,
+    `  -p "127.0.0.1:2223:2222" \``,
+    `  -e SSH_TARGET_HOST=Win11-Podman-Box \``,
+    `  -e SSH_TARGET_PORT=${boxSshPort} \``,
+    `  localhost/agent-proxy:latest`,
+    `Get-Content ${profList} | Where-Object { $_ -and -not $_.StartsWith('#') } | Sort-Object -Unique | Set-Content -Path "$env:TEMP\\my-allowed-domains.txt" -Encoding ascii`,
+    `podman cp "$env:TEMP\\my-allowed-domains.txt" "Win11-Podman-Proxy:/etc/squid/custom/allowed-domains.txt"`,
+    `Remove-Item "$env:TEMP\\my-allowed-domains.txt"`,
+    `podman start Win11-Podman-Proxy`
+  ].join('\n');
+}
+
+function wslEnableDetails(distro) {
+  return [
+    `<strong>University of Basel managed Windows PC (or local IT outside UniBas):</strong> Write to <a href="mailto:support-its@unibas.ch"><strong>support-its@unibas.ch</strong></a> (<strong>Support ITS of the University of Basel</strong>), send them your <strong>Computer ID</strong> (usually printed on a sticker on the machine), and ask them to activate <strong>WSL2</strong> (and Virtual Machine Platform) for your computer. Once IT enables it, everything afterward runs without Admin rights.`,
+    `<strong>Check virtualization first:</strong> Open <strong>Task Manager &rarr; Performance &rarr; CPU</strong> and confirm <em>Virtualization: Enabled</em> (or run <code>systeminfo | findstr /i "Virtualization Hyper-V"</code> in PowerShell).`,
+    `<strong>If WSL2 is not enabled on your PC yet</strong> and <code>wsl --install -d ${distro}</code> fails, enable both Windows features manually in <strong>PowerShell (Run as Administrator)</strong>:<pre style="margin-top:6px;border-radius:6px;"><code>dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart\ndism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart</code></pre>Then <strong>reboot Windows</strong>, open Admin PowerShell again, run:<pre style="margin-top:6px;border-radius:6px;"><code>wsl --set-default-version 2\nwsl --update\nwsl --install -d ${distro}\n# If Microsoft Store is blocked on a managed PC after ITS enables WSL2:\nwsl --install --web-download -d ${distro}</code></pre>`,
+    `<strong>Error <code>0x80370102</code> / <code>HCS_E_HYPERV_NOT_INSTALLED</code>:</strong> Hardware virtualization (<strong>Intel VT-x</strong> or <strong>AMD-V / SVM</strong>) is turned off in your BIOS/UEFI settings &mdash; enable it in BIOS (or enable nested virtualization if Windows itself is inside a VM).`,
+    `<strong>If <code>wsl -l -v</code> shows VERSION 1:</strong> Upgrade it to WSL2 via <code>wsl --update</code> then <code>wsl --set-version ${distro} 2</code>.`
+  ];
+}
+
+function ideStepFor(hostAlias) {
+  const gpuPromptBit = state.gpu === 'off' ? '' : ', nvidia-smi,';
+  const promptText = `Run id && hostname && ls -la /home/agent/workspace${gpuPromptBit} and mountpoint /mnt/c (note: "not a mountpoint" / "No such file or directory" proves Windows C:\\ is disconnected!) to confirm you are running inside the Linux sandbox.`;
+
+  if (state.ide === 'ssh') {
+    return {
+      title: 'Connect via Terminal SSH + Install & Run a CLI Agent Inside tmux',
+      where: 'ps',
+      desc: `From Windows PowerShell, open an interactive SSH shell inside the sandbox. Using <code>tmux</code> keeps long runs alive even if you close the terminal.`,
+      codeLabel: 'powershell (Windows 11 — open persistent SSH + tmux session)',
+      code: `ssh -t ${hostAlias} "cd ~/workspace && tmux new -As work"`,
+      extraCodeLabel: 'Inside the sandbox shell — verify isolation, or install your preferred CLI agent (pick one)',
+      extraCode:
+`id
+hostname
+ls -la ~/workspace${state.gpu === 'off' ? '' : '\nnvidia-smi'}
+
+# Optional — install a CLI agent directly inside /home/agent (persisted on Named Volume):
+# Claude Code:  curl -fsSL https://claude.ai/install.sh | bash
+# OpenCode:     curl -fsSL https://opencode.ai/v2/install | bash
+# Antigravity:  curl -fsSL https://antigravity.google/cli/install.sh | bash`,
+      verify: '<code>id</code> prints <code>uid=1000(agent)</code> and <code>hostname</code> prints <code>' + hostAlias + '</code>.',
+      details: [
+        'All code edits and CLI agents run inside the Linux Podman volume over encrypted SSH, leaving Windows files untouched.',
+        '<strong>API keys for CLI agents:</strong> When running a CLI directly inside the container, consider routing API calls through a Host LiteLLM Proxy so real keys stay on the host in <code>~/.llm.env</code> (see Section 7). If using Squid proxy mode, keep the <code>agents</code> profile enabled.'
+      ],
+      docAnchor: '#agents',
+      docLabel: 'Section 5: Installing Desktop & CLI Agents'
+    };
+  }
+
+  const appMeta = {
+    antigravity: {
+      name: 'Antigravity Desktop',
+      url: 'https://antigravity.google',
+      connect: `Open <strong>Antigravity Desktop</strong> (<a href="https://antigravity.google" target="_blank" rel="noopener">antigravity.google</a>) on Windows 11, press <code>Ctrl+Shift+P</code>, select <strong>Remote-SSH: Connect to Host...</strong>, pick <code>${hostAlias}</code>, and open folder <code>/home/agent/workspace</code>.`,
+      cliName: 'Antigravity CLI (<code>agy</code>)',
+      cliCmd: 'curl -fsSL https://antigravity.google/cli/install.sh | bash\ntmux new -s agy\ncd ~/workspace && agy'
+    },
+    claude: {
+      name: 'Claude Desktop',
+      url: 'https://claude.ai/download',
+      connect: `Open <strong>Claude Desktop</strong> (<a href="https://claude.ai/download" target="_blank" rel="noopener">claude.ai/download</a>) on Windows 11 &rarr; click the <strong>Code</strong> tab &rarr; choose <strong>SSH</strong> &rarr; connect to <code>${hostAlias}</code> and select <code>/home/agent/workspace</code>.`,
+      cliName: 'Claude Code CLI (<code>claude</code>)',
+      cliCmd: 'curl -fsSL https://claude.ai/install.sh | bash\ntmux new -s claude\ncd ~/workspace && claude'
+    },
+    opencode: {
+      name: 'OpenCode Desktop',
+      url: 'https://opencode.ai/download',
+      connect: `Open <strong>OpenCode Desktop</strong> (<a href="https://opencode.ai/download" target="_blank" rel="noopener">opencode.ai/download</a>) on Windows 11 &rarr; click <strong>Add SSH Server</strong> &rarr; pick <code>${hostAlias}</code> and open <code>/home/agent/workspace</code>.`,
+      cliName: 'OpenCode CLI (<code>opencode</code>)',
+      cliCmd: 'curl -fsSL https://opencode.ai/v2/install | bash\n# (Alternative: npm install -g @opencode/cli@latest)\ntmux new -s opencode\ncd ~/workspace && opencode'
+    }
+  }[state.ide];
+
+  return {
+    title: `Install & Connect ${appMeta.name} (or CLI Equivalent) & Verify via Chat`,
+    where: 'ide',
+    desc: `${appMeta.connect} Once the new Remote-SSH window opens, <strong>paste this prompt into the new AI chat</strong> so the agent runs inside the sandbox and shows you the output:`,
+    codeLabel: 'Paste into your new Remote-SSH AI chat (recommended check)',
+    code: promptText,
+    extraCodeLabel: 'Or check in the IDE built-in terminal (Ctrl+backtick inside IDE) / Windows PowerShell',
+    extraCode: `ssh ${hostAlias} "id && hostname && mountpoint /mnt/c"`,
+    verify: 'Confirm the IDE status bar says <strong><code>SSH: ' + hostAlias + '</code></strong> (NOT Local Windows), <code>id</code> shows <code>uid=1000(agent)</code>, and <code>/mnt/c</code> is absent / not a mountpoint.',
+    details: [
+      `<strong>Beginner 3-step checklist:</strong> (1) Install ${appMeta.name} from <a href="${appMeta.url}" target="_blank" rel="noopener">${appMeta.url}</a> on Windows 11, (2) connect via SSH to <code>${hostAlias}</code> and open folder <code>/home/agent/workspace</code>, (3) paste the check prompt above into chat. Running the GUI on Windows keeps your subscription / API keys out of the container.`,
+      `<strong>Prefer the ${appMeta.cliName} inside <code>ssh ${hostAlias}</code>?</strong> Install and launch it inside <code>tmux</code> inside the sandbox:<pre style="margin-top:6px;border-radius:6px;"><code>${escHtml(appMeta.cliCmd)}</code></pre>`,
+      ...(state.ide === 'antigravity' ? ['<strong>Did you know Antigravity Desktop also has a terminal?</strong> Press <code>Ctrl+&#96;</code> (Ctrl + backtick) or click <strong>Terminal &rarr; New Terminal</strong> anytime to run shell commands inside the container.'] : []),
+      hostAlias === 'Win11-Podman-Box'
+        ? '<strong>Keep Podman running:</strong> Leave <strong>Podman Desktop</strong> open in the system tray (or run <code>podman machine start</code> in PowerShell after rebooting Windows).'
+        : '<strong>Keep WSL2 awake between edits:</strong> Keep one Ubuntu WSL2 terminal minimized, or run <code>sudo loginctl enable-linger $USER</code> once inside Ubuntu so Windows doesn\'t sleep WSL2 after 8 seconds of inactivity.'
+    ],
+    docAnchor: '#agents',
+    docLabel: 'Section 5: Desktop & CLI Agent Setup'
+  };
+}
+
+function buildAgentSteps(distro) {
+  const isWslOnly = state.path === 'wsl_only';
+  const pathText = isWslOnly
+    ? `Starter: Isolated Ubuntu WSL2 Only (distro "${distro}", no Podman, no GPU CDI)`
+    : (state.path === 'win11'
+        ? 'Path B (Windows 11 Podman Desktop, Win11-Podman-Box port 2223)'
+        : `Path A (Ubuntu WSL2 distro "${distro}", WSL2-Podman-Box port 2222)`);
+  const gpuText = isWslOnly
+    ? 'CPU-only (no GPU toolkit setup)'
+    : (state.gpu === 'off' ? 'CPU-only (USE_GPU=0)' : 'NVIDIA GPU auto-detect (USE_GPU=auto)');
+  const secText = isWslOnly
+    ? 'WSL2 isolation ([automount] enabled = false, [interop] enabled = false)'
+    : (state.level === 'l3'
+        ? 'Level 3 Air-Gapped (--network none)'
+        : `${state.level === 'l2' ? 'Level 2 Hardened (HARDENED=1)' : 'Level 1 Standard'} + ${state.net === 'proxy' ? 'Squid Proxy (' + state.profiles.join(',') + ')' : 'Direct Network'}`);
+  const ideText = isWslOnly
+    ? ({ antigravity: 'Antigravity Desktop / CLI in WSL2', claude: 'Claude Desktop / CLI in WSL2', opencode: 'OpenCode CLI / serve inside Ubuntu WSL2', ssh: 'Plain Ubuntu Terminal + tmux' }[state.ide] || state.ide)
+    : (state.level === 'l3' ? 'CLI terminal inside sandbox' : state.ide);
+
+  const steps = [];
+  if (state.wsl === 'fresh' && state.path !== 'win11') {
+    steps.push({
+      id: 'agent-wsl-check',
+      title: 'Check if Ubuntu WSL2 is installed before starting your AI chat',
+      where: 'admin',
+      desc: 'Run this once in Administrator PowerShell only if Ubuntu WSL2 is missing. Expand <strong>More details</strong> below if WSL2 itself is not enabled on your PC yet.',
+      codeLabel: 'powershell (Run as Administrator)',
+      code: `wsl -l -v\n# Only if no Ubuntu distro is listed:\nwsl --install -d ${distro}`,
+      verify: 'Reboot Windows if prompted and create your Linux username/password in the Ubuntu window.',
+      details: [
+        'Default <code>Ubuntu</code> installs the current flagship LTS (or pin <code>Ubuntu-26.04</code> under Optional Tweaks).',
+        ...wslEnableDetails(distro)
+      ],
+      docAnchor: '#setup',
+      docLabel: 'Section 4: Setup from Scratch'
+    });
+  }
+
+  const rule1 = isWslOnly
+    ? '1. Check my system read-only first (wsl --status, wsl -l -v).'
+    : '1. Check my system read-only first (wsl --status, wsl -l -v, nvidia-smi, podman --version, ssh -V).';
+  const rule4 = isWslOnly
+    ? '4. After verifying Windows C:\\ is disconnected (mountpoint /mnt/c inside Ubuntu prints not a mountpoint or No such file or directory), help me browse \\\\wsl.localhost\\' + distro + '\\home\\<user>\\workspace in Explorer (or share-root net use Z: "\\\\wsl.localhost\\' + distro + '" for File Explorer drag-and-drop only — never open Z:\\ inside AI apps) and connect Antigravity / Claude Desktop (Environment: WSL) / OpenCode inside Ubuntu to ~/workspace, then stop working on the Windows host.'
+    : '4. After verifying isolation (using mountpoint /mnt/c + ssh), help me open a NEW Remote-SSH chat inside the sandbox and stop working on the Windows host.';
+
+  steps.push({
+    id: 'agent-prompt',
+    title: 'Paste this customized prompt into your AI coding assistant on Windows 11',
+    where: 'ai',
+    desc: 'Open <strong>Antigravity</strong>, <strong>Claude Code</strong>, <strong>Codex</strong>, or <strong>OpenCode</strong> on Windows 11 and paste this prompt. Because <code>AGENTS.md</code> and <code>CLAUDE.md</code> sit at the repository root, the assistant follows strict host-isolation rules.',
+    codeLabel: 'Copy-paste prompt for AI assistant',
+    code:
+`Clone ${REPO_URL} (or use this folder if already cloned), read AGENTS.md, AGENT_SETUP_GUIDE.md, and START_HERE.md completely before running any command, and guide me ONE step at a time on my Windows 11 PC.
+
+My chosen configuration:
+- Path: ${pathText}
+- GPU: ${gpuText}
+- Security & Network: ${secText}
+- Target workflow: ${ideText}
+
+Strict safety rules:
+${rule1}
+2. Explain every command in 1 plain-English sentence before running it, and show transparent commands/outputs so I understand each step. Ask me before anything requiring Administrator/UAC, sudo passwords, or wsl --shutdown.
+3. NEVER mount C:\\ or /mnt/c into any container or Linux environment, NEVER copy private SSH keys into WSL2/containers, and NEVER re-enable [automount] or [interop].
+${rule4}`,
+    verify: 'Your agent starts with read-only checks and confirms your plan before changing anything.',
+    details: [
+      state.path === 'wsl_only'
+        ? '<strong>Workspace handoff:</strong> When setup finishes, connect your Desktop AI app (or terminal) directly inside isolated Ubuntu WSL2 at <code>~/workspace</code> (never inside Windows <code>C:\\</code>).'
+        : '<strong>Mandatory handoff:</strong> When setup finishes, close the Windows setup chat and open a new Remote-SSH window inside <code>WSL2-Podman-Box</code> / <code>Win11-Podman-Box</code>.'
+    ],
+    docAnchor: '#agents',
+    docLabel: 'Section 5: Agent Handoff'
+  });
+
+  return steps;
+}
+
+function buildScriptSteps(distro) {
+  const steps = [];
+  const dArg = distro !== 'Ubuntu' ? ` -Distro ${distro}` : '';
+
+  if (state.wsl === 'fresh') {
+    steps.push({
+      id: 'scr-wsl-install',
+      title: 'Install Ubuntu WSL2 (first-time prerequisite)',
+      where: 'admin',
+      desc: 'Install Ubuntu WSL2 from an Administrator PowerShell window, reboot if requested, and pick your Linux username and password. (If WSL2 is not enabled yet on Windows, expand <strong>More details</strong> below.)',
+      codeLabel: 'powershell (Run as Administrator)',
+      code: `wsl -l -v\n# If no Ubuntu distro appears:\nwsl --install -d ${distro}`,
+      verify: '<code>wsl -l -v</code> shows <code>' + distro + '</code> on Version <code>2</code>.',
+      details: [
+        'After this initial install, close the Admin terminal — nothing else needs Windows Administrator privileges.',
+        ...wslEnableDetails(distro)
+      ],
+      docAnchor: '#setup',
+      docLabel: 'Section 4: Install WSL2'
+    });
+  }
+
+  if (state.wsl !== 'ready') {
+    steps.push({
+      id: 'scr-wsl-harden',
+      title: 'Disconnect Windows C:\\ automount & install Podman inside Ubuntu WSL2',
+      where: 'wsl',
+      desc: 'Inspect <code>/etc/wsl.conf</code>, enable <code>systemd</code> and turn off <code>automount</code>/<code>interop</code>, then install Podman.',
+      codeLabel: '1) bash (Ubuntu WSL2)',
+      code:
+`[ -f /etc/wsl.conf ] && cat /etc/wsl.conf || echo "(No /etc/wsl.conf yet - safe to create)"
+sudo tee -a /etc/wsl.conf <<'EOF'
+
+[boot]
+systemd = true
+
+[automount]
+enabled = false
+
+[interop]
+enabled = false
+appendWindowsPath = false
+EOF
+sudo apt-get update && sudo apt-get install -y podman openssh-client acl`,
+      extraCodeLabel: '2) powershell (Windows 11 — restart WSL2 & read checks)',
+      extraCode:
+`wsl --shutdown
+wsl -d ${distro} -- mountpoint /mnt/c
+wsl -d ${distro} -- ls -A /mnt/c`,
+      verify: '<code>mountpoint /mnt/c</code> prints <code>/mnt/c is not a mountpoint</code> and <code>ls -A /mnt/c</code> prints nothing (empty <code>c/d/e</code> folder stubs in <code>ls /mnt</code> are harmless).',
+      details: ['If <code>cat /etc/wsl.conf</code> already printed a <code>[boot]</code> header, edit with <code>sudo nano /etc/wsl.conf</code> instead of duplicating headers.'],
+      docAnchor: '#setup',
+      docLabel: 'Section 4: WSL2 Hardening'
+    });
+  }
+
+  steps.push({
+    id: 'scr-gpu',
+    title: 'Optional NVIDIA GPU CDI inside Ubuntu WSL2 (skip if CPU-only)',
+    where: 'wsl',
+    desc: 'If you have an NVIDIA GPU, install <code>nvidia-container-toolkit</code> and generate <code>/etc/cdi/nvidia.yaml</code> so <code>setup-win11.ps1</code> enables GPU automatically.',
+    codeLabel: 'bash (Ubuntu WSL2)',
+    code:
+`curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | sudo gpg --dearmor --yes -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g' | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list
+sudo apt-get update && sudo apt-get install -y nvidia-container-toolkit
+sudo mkdir -p /etc/cdi
+sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml
+sudo chmod 644 /etc/cdi/nvidia.yaml
+nvidia-ctk cdi list`,
+    verify: '<code>nvidia-ctk cdi list</code> prints <code>nvidia.com/gpu=all</code>.',
+    details: ['Only install the normal NVIDIA driver on Windows 11 — never install a Linux GPU driver inside WSL2.'],
+    docAnchor: '#setup',
+    docLabel: 'Section 4: GPU CDI Setup'
+  });
+
+  steps.push({
+    id: 'scr-run',
+    title: 'Clone the repo on Windows & run the interactive setup-win11.ps1 installer',
+    where: 'ps',
+    desc: 'Clone the repository on Windows 11, preview with <code>-DryRun</code> if you want, then run <code>setup-win11.ps1</code>. It explains why each boundary matters, asks <code>[Y/n]</code>, stages files cleanly, builds the image, sets up SSH keys, and starts the sandbox.',
+    codeLabel: 'powershell (Windows 11)',
+    code:
+`git clone ${REPO_GIT}
+cd Agent-SandBox-Setup
+powershell -ExecutionPolicy Bypass -File .\\setup-win11.ps1 -DryRun${dArg}
+powershell -ExecutionPolicy Bypass -File .\\setup-win11.ps1${dArg}`,
+    verify: '<code>ssh WSL2-Podman-Box "id && hostname"</code> prints <code>uid=1000(agent)</code>.',
+    details: [
+      'After setup finishes, switch modes anytime inside WSL2 with <code>./sandbox.sh mode hardened</code> or <code>./sandbox.sh mode hardened-proxy</code>.'
+    ],
+    docAnchor: '#quick-onboarding',
+    docLabel: 'Section 3: Stages 2 & 3 Overview'
+  });
+
+  steps.push({ id: 'scr-connect', ...ideStepFor('WSL2-Podman-Box') });
+  return steps;
+}
+
+function buildWslOnlySteps(distro) {
+  const steps = [];
+  const d = distro;
+
+  if (state.wsl === 'fresh') {
+    steps.push({
+      id: 'wo-wsl-install',
+      title: 'Install Ubuntu WSL2 on Windows 11 (one-time)',
+      where: 'admin',
+      desc: `Open PowerShell as Administrator and run this single command to install Ubuntu Linux inside a lightweight Windows VM. Reboot Windows if prompted, then pick a Linux username and password when the Ubuntu window opens. (If WSL2 is not enabled yet on your PC, expand <strong>More details</strong> below.)`,
+      codeLabel: 'powershell (Run as Administrator)',
+      code: `wsl --install -d ${d}\n# If Microsoft Store is blocked after ITS enables WSL2:\n# wsl --install --web-download -d ${d}`,
+      verify: 'In normal PowerShell, run <code>wsl -l -v</code> &mdash; confirm <code>' + d + '</code> shows VERSION <code>2</code>.',
+      details: [
+        '<strong>Ubuntu 26.04 note:</strong> Default <code>Ubuntu</code> installs Canonical\'s current flagship LTS (Ubuntu 26.04 after 26.04.1). You can pin <code>Ubuntu-26.04</code> under Optional Tweaks above.',
+        ...wslEnableDetails(d)
+      ],
+      docAnchor: '#quickstart',
+      docLabel: 'Section 2: Stage 1 Install WSL2'
+    });
+  }
+
+  if (state.wsl !== 'ready') {
+    steps.push({
+      id: 'wo-wsl-harden',
+      title: 'Disconnect Windows C:\\ Drive & Interop (Key Safety Lock)',
+      where: 'wsl',
+      desc: 'By default, Ubuntu WSL2 mounts your entire Windows <code>C:\\</code> drive at <code>/mnt/c</code>. Run Box 1 inside <strong>Ubuntu</strong> to turn off <code>C:\\</code> automount and Windows <code>.exe</code> interop, then run Box 2 in <strong>Windows PowerShell</strong> to restart Ubuntu and verify <code>C:\\</code> is gone.',
+      codeLabel: '1) bash (Ubuntu WSL2 — turn off C:\\ mount & interop, keep Linux default user)',
+      code:
+`cat /etc/wsl.conf 2>&1 || true
+sudo tee /etc/wsl.conf <<EOF
+[user]
+default=$(whoami)
+
+[boot]
+systemd=true
+
+[automount]
+enabled=false
+
+[interop]
+enabled=false
+appendWindowsPath=false
+EOF`,
+      extraCodeLabel: '2) powershell (Windows 11 — restart Ubuntu & confirm C:\\ is disconnected)',
+      extraCode:
+`wsl --shutdown
+wsl -d ${d} -- mountpoint /mnt/c
+wsl -d ${d} -- ls -A /mnt/c`,
+      verify: '<code>mountpoint /mnt/c</code> prints <code>/mnt/c is not a mountpoint</code> (or <code>No such file or directory</code>) and <code>ls -A /mnt/c</code> prints nothing &mdash; proving Windows <code>C:\\</code> is disconnected!',
+      details: [
+        '<strong><code>[automount] enabled = false</code>:</strong> stops Windows <code>C:\\</code> and <code>D:\\</code> from appearing inside Ubuntu.',
+        '<strong><code>[interop] enabled = false</code>:</strong> blocks Linux scripts from executing Windows binaries like <code>powershell.exe</code> or <code>cmd.exe</code>.',
+        '<strong>Safe default user:</strong> Writing <code>default=$(whoami)</code> under <code>[user]</code> prevents Ubuntu from logging in as <code>root</code>. If <code>cat /etc/wsl.conf</code> showed other custom settings you want to keep, edit with <code>sudo nano /etc/wsl.conf</code> instead. Empty <code>/mnt/c</code> folder stubs in <code>ls /mnt</code> are harmless.'
+      ],
+      docAnchor: '#quickstart',
+      docLabel: 'Section 2: Stage 1 WSL2 Hardening'
+    });
+  }
+
+  steps.push({
+    id: 'wo-tools',
+    title: 'Open Ubuntu in Windows 11, Create ~/workspace & Install Basic Tools',
+    where: 'wsl',
+    desc: 'Open <strong>Ubuntu</strong> anytime from the <strong>Start Menu</strong>, the <strong>Windows Terminal</strong> tab dropdown, or <code>wsl -d ' + escHtml(d) + '</code> in PowerShell. Then create a clean <code>~/workspace</code> folder, install starter tools, and print your Linux username (<code>whoami</code>).',
+    codeLabel: 'bash (Ubuntu WSL2)',
+    code:
+`mkdir -p ~/workspace
+sudo apt-get update
+sudo apt-get install -y git curl tmux python3
+whoami`,
+    verify: '<code>ls -ld ~/workspace</code> shows your project folder and <code>whoami</code> prints your short Linux username.',
+    details: [
+      '<strong>Have an NVIDIA RTX GPU (Stage 2)?</strong> Your normal Windows NVIDIA driver already works inside WSL2 automatically &mdash; run <code>nvidia-smi</code> to check! You only need <code>nvidia-container-toolkit</code> if you upgrade to Stage 3 Rootless Podman later.',
+      '<code>tmux</code> lets you keep long AI sessions alive in the background even if you close the Ubuntu window.',
+      'Need fast Python package installs? You can also install <code>uv</code> anytime with <code>curl -LsSf https://astral.sh/uv/install.sh | sh</code>.'
+    ],
+    docAnchor: '#quickstart',
+    docLabel: 'Section 2: Stage 1 Workspace & Tools'
+  });
+
+  steps.push({
+    id: 'wo-map-drive',
+    title: 'Browse Ubuntu in Explorer (or Map Share Root Z:) for Drag-and-Drop Only',
+    where: 'ps',
+    desc: 'Turning off <code>[automount]</code> keeps Windows <code>C:\\</code> invisible inside Ubuntu, while Windows Explorer can still open <code>\\\\wsl.localhost\\' + escHtml(d) + '</code> for <strong>File Explorer drag-and-drop only</strong> (never open <code>Z:\\</code> inside a Windows AI app, and never double-click untrusted agent-generated scripts/HTML on Windows).',
+    codeLabel: 'powershell (Windows 11 — open in Explorer & Pin to Quick Access, or share-root Z:)',
+    code:
+`# Replace <YOUR_LINUX_USER> with your whoami result; right-click workspace -> Pin to Quick Access:
+explorer.exe "\\\\wsl.localhost\\${d}\\home\\<YOUR_LINUX_USER>\\workspace"
+
+# Optional drive letter (must use the share root — subdirectories fail with System error 67; omit /persistent:yes):
+net use Z: "\\\\wsl.localhost\\${d}"`,
+    verify: 'File Explorer opens your Ubuntu <code>~/workspace</code> (or maps the Ubuntu root at <code>Z:\\</code> &rarr; open <code>Z:\\home\\&lt;USER&gt;\\workspace</code>) for safe drag-and-drop.',
+    details: [
+      '<strong>One-way fence:</strong> Windows File Explorer sees Ubuntu cleanly, while Ubuntu and AI agents still cannot see your Windows <code>C:\\</code> drive.',
+      '<strong>Never open <code>Z:\\</code> inside Windows AI apps:</strong> Keep Desktop AI tools connected directly to WSL2 so paths and Linux permissions stay native.'
+    ],
+    docAnchor: '#quickstart',
+    docLabel: 'Section 2: Drive Mapping'
+  });
+
+  const agentMeta = {
+    opencode: {
+      title: 'Run OpenCode (or opencode serve) Directly Inside Ubuntu WSL2',
+      desc: 'Open your <strong>Ubuntu Terminal</strong> in <code>~/workspace</code> and install/run <code>opencode</code> (or run <code>opencode serve</code>) directly inside WSL2. Paste Box 1 into AI chat to verify isolation.',
+      promptLabel: '1) Paste into OpenCode chat (verify isolation & zero Windows C:\\ access)',
+      cliLabel: '2) Install & run OpenCode CLI / server inside Ubuntu WSL2',
+      cliCode: 'curl -fsSL https://opencode.ai/v2/install | bash\n# If opencode is not found yet, open a new Ubuntu tab or run: source ~/.bashrc\ncd ~/workspace && opencode\n# Optional local server for OpenCode UI:\n# opencode serve',
+      verify: '<code>whoami</code> prints your Ubuntu username and <code>mountpoint /mnt/c</code> confirms Windows <code>C:\\</code> is not mounted.'
+    },
+    claude: {
+      title: 'Connect Claude Desktop (Environment: WSL) or CLI Directly to WSL2',
+      desc: 'Open <strong>Claude Desktop</strong> on Windows 11 &rarr; click the <strong>Code</strong> tab &rarr; choose <strong>Environment: WSL</strong> (<code>' + escHtml(d) + '</code>) and open <code>~/workspace</code> (never open <code>Z:\\</code>). Paste Box 1 into AI chat to verify isolation, or use Box 2 for Claude Code CLI inside Ubuntu.',
+      promptLabel: '1) Paste into Claude chat (verify isolation & zero Windows C:\\ access)',
+      cliLabel: '2) Optional: install & run Claude Code CLI directly inside Ubuntu WSL2',
+      cliCode: 'curl -fsSL https://claude.ai/install.sh | bash\n# If claude is not found yet, open a new Ubuntu tab or run: source ~/.bashrc\ncd ~/workspace && claude',
+      verify: '<code>whoami</code> prints your Ubuntu username and <code>mountpoint /mnt/c</code> confirms Windows <code>C:\\</code> is not mounted.'
+    },
+    antigravity: {
+      title: 'Connect Antigravity Desktop (or CLI) Directly to WSL2',
+      desc: 'Open <strong>Antigravity Desktop</strong> on Windows 11, run <code>Ctrl+Shift+P</code> &rarr; <strong>Connect to WSL</strong> (<code>' + escHtml(d) + '</code>), and open <code>~/workspace</code> directly (never open <code>Z:\\</code>). Paste Box 1 into AI chat to verify isolation, or use Box 2 for the Antigravity CLI inside Ubuntu.',
+      promptLabel: '1) Paste into Antigravity chat (verify isolation & zero Windows C:\\ access)',
+      cliLabel: '2) Optional: install & run Antigravity CLI directly inside Ubuntu WSL2',
+      cliCode: 'curl -fsSL https://antigravity.google/cli/install.sh | bash\n# If agy is not found yet, open a new Ubuntu tab or run: source ~/.bashrc\ncd ~/workspace && agy',
+      verify: '<code>whoami</code> prints your Ubuntu username and <code>mountpoint /mnt/c</code> confirms Windows <code>C:\\</code> is not mounted.'
+    },
+    ssh: {
+      title: 'Open a Persistent Workspace Session in Ubuntu tmux',
+      desc: 'Start a persistent <code>tmux</code> session inside <code>~/workspace</code> in Ubuntu and verify Windows <code>C:\\</code> is unmounted.',
+      promptLabel: '1) bash (Ubuntu WSL2 — start tmux & check workspace)',
+      cliLabel: '2) bash (Ubuntu WSL2 — verify C:\\ is disconnected)',
+      cliCode: 'whoami && pwd && mountpoint /mnt/c',
+      verify: 'You are in <code>/home/&lt;user&gt;/workspace</code> inside tmux, and <code>mountpoint /mnt/c</code> says <code>not a mountpoint</code>.'
+    }
+  }[state.ide];
+
+  steps.push({
+    id: 'wo-agent',
+    title: agentMeta.title,
+    where: state.ide === 'ssh' ? 'wsl' : 'ide',
+    desc: agentMeta.desc,
+    codeLabel: agentMeta.promptLabel,
+    code: state.ide === 'ssh'
+      ? 'cd ~/workspace && tmux new -As work'
+      : 'Run whoami, pwd, and mountpoint /mnt/c in this Linux workspace and confirm Windows C:\\ is not mounted before we start coding.',
+    extraCodeLabel: agentMeta.cliLabel,
+    extraCode: agentMeta.cliCode,
+    verify: agentMeta.verify,
+    details: [
+      '<strong>Direct WSL2 connection:</strong> Antigravity Desktop (<strong>Connect to WSL</strong>) and Claude Desktop (<strong>Code &rarr; Environment: WSL</strong>) connect directly inside Ubuntu <code>~/workspace</code>; OpenCode runs directly inside Ubuntu (<code>opencode</code> / <code>opencode serve</code>). Keep <code>Z:</code> strictly for File Explorer drag-and-drop.',
+      '<strong>Stage 1 scope &amp; upgrading later:</strong> Stage 1 keeps Windows <code>C:\\</code> hidden, while outbound internet and WSL2 credentials remain accessible. Switch <strong>Question 2</strong> above to <strong>Stage 3 &mdash; Rootless Podman</strong> (and set WSL2 as <em>Already isolated</em>) whenever you want 2-second OS resets, Read-Only OS hardening, or Squid allowlist filtering.'
+    ],
+    docAnchor: '#agents',
+    docLabel: 'Section 5: Installing Desktop & CLI Agents'
+  });
+
+  return steps;
+}
+
+function buildPodmanPathASteps(distro) {
+  const steps = [];
+  const d = distro;
+  const transparent = state.style === 'transparent';
+
+  if (state.wsl === 'fresh') {
+    steps.push({
+      id: 'pa-wsl-install',
+      title: 'Install WSL2 & Ubuntu on Windows 11',
+      where: 'admin',
+      desc: `Run this in PowerShell as Administrator to install WSL2 with <code>${d}</code> (automatically enables WSL2 on modern Windows 11). If WSL2 fails or isn't turned on yet, expand <strong>More details</strong> below.`,
+      codeLabel: 'powershell (Run as Administrator)',
+      code: `wsl --install -d ${d}\n# If Microsoft Store is blocked after ITS enables WSL2:\n# wsl --install --web-download -d ${d}`,
+      verify: 'In normal PowerShell, run <code>wsl -l -v</code> &mdash; confirm <code>' + d + '</code> shows Version <code>2</code>.',
+      details: [
+        '<strong>Ubuntu 26.04 note:</strong> Default <code>Ubuntu</code> installs Canonical\'s current flagship LTS (Ubuntu 26.04 after 26.04.1). Use <code>wsl --list --online</code> and set <code>Ubuntu-26.04</code> in Optional Tweaks above if you want that specific distro name.',
+        '<strong>Container OS:</strong> Regardless of host distro, the sandbox container itself builds on Ubuntu 26.04 LTS.',
+        ...wslEnableDetails(d)
+      ],
+      docAnchor: '#setup',
+      docLabel: 'Section 4: Install WSL2'
+    });
+  }
+
+  if (state.wsl !== 'ready') {
+    steps.push({
+      id: 'pa-wsl-harden',
+      title: 'Disconnect Windows C:\\ drive, enable systemd & install Rootless Podman',
+      where: 'wsl',
+      desc: 'First check if <code>/etc/wsl.conf</code> already exists, then enable <code>systemd=true</code> and disable <code>automount</code>/<code>interop</code>, and install Podman.',
+      codeLabel: 'bash (Ubuntu WSL2)',
+      code:
+`# 1. Inspect existing /etc/wsl.conf first
+cat /etc/wsl.conf 2>&1 || true
+
+# 2. Write [user], systemd=true, and C:\\ isolation cleanly (keeps your Linux default user!)
+sudo tee /etc/wsl.conf <<EOF
+[user]
+default=$(whoami)
+
+[boot]
+systemd=true
+
+[automount]
+enabled=false
+
+[interop]
+enabled=false
+appendWindowsPath=false
+EOF
+
+# 3. Install Podman, SSH client, ACL helpers, and Git
+sudo apt-get update && sudo apt-get install -y podman openssh-client acl git`,
+      verify: '<code>cat /etc/wsl.conf</code> shows your Linux <code>default</code> user plus those 3 sections without duplicates, and <code>apt-get</code> finishes without errors.',
+      details: [
+        '<strong>Safe default user:</strong> Writing <code>default=$(whoami)</code> under <code>[user]</code> prevents Ubuntu from logging in as <code>root</code>. If step 1 showed other custom settings you want to keep, edit <code>sudo nano /etc/wsl.conf</code> instead.',
+        '<strong>Why <code>systemd=true</code>?</strong> Rootless Podman uses systemd user slices and cgroup v2 to isolate containers safely without root privileges.'
+      ],
+      docAnchor: '#setup',
+      docLabel: 'Section 4: Disable C:\\ Mounts'
+    });
+
+    steps.push({
+      id: 'pa-wsl-restart',
+      title: 'Restart WSL2 once & read simple checks confirming C:\\ is disconnected',
+      where: 'ps',
+      desc: 'WSL2 only reads <code>/etc/wsl.conf</code> on cold boot. Shut it down from Windows PowerShell (never from inside WSL2), then run these 4 simple checks and read each output line.',
+      codeLabel: 'powershell (Windows 11)',
+      code:
+`wsl --shutdown
+wsl -d ${d} -- mountpoint /mnt/c
+wsl -d ${d} -- ls -A /mnt/c
+wsl -d ${d} -- ps -p 1 -o comm=
+wsl -d ${d} -- podman info --format "rootless={{.Host.Security.Rootless}}"`,
+      verify:
+        '<strong>What to look for in the output:</strong><br>' +
+        '1) <code>mountpoint /mnt/c</code> &rarr; <strong><code>/mnt/c is not a mountpoint</code></strong> (or <code>No such file or directory</code>)<br>' +
+        '2) <code>ls -A /mnt/c</code> &rarr; <strong>empty (prints nothing)</strong><br>' +
+        '3) <code>ps -p 1 -o comm=</code> &rarr; <strong><code>systemd</code></strong><br>' +
+        '4) <code>podman info</code> &rarr; <strong><code>rootless=true</code></strong>',
+      details: [
+        '<strong>Why <code>ls /mnt</code> still shows empty <code>c/</code>, <code>d/</code> folders!</strong> WSL2 creates empty stub directories in <code>/mnt</code> on first boot and leaves them there even after automount is disabled. Running <code>mountpoint /mnt/c</code> and <code>ls -A /mnt/c</code> proves no Windows drive is actually attached there.',
+        '<strong>Never run <code>wsl --shutdown</code> inside WSL2:</strong> Doing so kills the Linux session you are typing in.'
+      ],
+      docAnchor: '#architecture',
+      docLabel: 'Section 12: WSL2 & Podman Architecture'
+    });
+  }
+
+  if (state.gpu === 'auto') {
+    steps.push({
+      id: 'pa-gpu',
+      title: 'Enable NVIDIA GPU passthrough (CDI) in Ubuntu WSL2',
+      where: 'wsl',
+      desc: 'Install <code>nvidia-container-toolkit</code> inside Ubuntu WSL2 and generate <code>/etc/cdi/nvidia.yaml</code> so Podman can forward your Windows RTX GPU into containers.',
+      codeLabel: 'bash (Ubuntu WSL2)',
+      code:
+`curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | sudo gpg --dearmor --yes -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g' | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list
+sudo apt-get update && sudo apt-get install -y nvidia-container-toolkit
+sudo mkdir -p /etc/cdi
+sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml
+sudo chmod 644 /etc/cdi/nvidia.yaml
+nvidia-ctk cdi list`,
+      verify: 'Notice <code>tee</code> prints the signed NVIDIA repo line (confirming download worked), and <code>nvidia-ctk cdi list</code> outputs <code>nvidia.com/gpu=all</code>.',
+      details: [
+        '<strong>Never install a Linux GPU driver inside WSL2:</strong> WSL2 bridges your Windows 11 NVIDIA driver automatically via <code>/dev/dxg</code>. Only the toolkit above is needed.'
+      ],
+      docAnchor: '#setup',
+      docLabel: 'Section 4: NVIDIA CDI Setup'
+    });
+  }
+
+  // Build / Stage step
+  const needProxyImg = state.net === 'proxy' && state.level !== 'l3';
+  const buildTransparentCmd = [
+    `cd ~/agent-sandbox`,
+    `podman build -t localhost/agent-sandbox:latest .`
+  ];
+  if (needProxyImg) {
+    buildTransparentCmd.push(`podman build -t localhost/agent-proxy:latest ./proxy`);
+  }
+  buildTransparentCmd.push(`podman images`);
+
+  const buildHelperCmd = [
+    `cd ~/agent-sandbox`,
+    `./sandbox.sh check`,
+    `${needProxyImg ? 'USE_PROXY=1 ' : ''}./sandbox.sh build`
+  ];
+
+  if (state.fetch === 'tar') {
+    steps.push({
+      id: 'pa-stage-tar',
+      title: 'Copy recipe files cleanly from Windows & build the Ubuntu 26.04 container image',
+      where: 'ps',
+      desc: 'Because <code>/mnt/c</code> is disconnected, stream your folder from Windows PowerShell with <code>tar</code> into Ubuntu WSL2, then build the template image (~1–2 GB download, 3–8 min first time).',
+      codeLabel: '1) powershell (inside your Agent-SandBox-Setup folder)',
+      code:
+`wsl -d ${d} -- mkdir -p ~/agent-sandbox
+cmd /c "tar --exclude=keys --exclude=docs --exclude=.git -cf - . | wsl -d ${d} -- tar -xf - -C ~/agent-sandbox"`,
+      extraCodeLabel: transparent ? '2) bash (Ubuntu WSL2 — normalize LF endings & build explicitly)' : '2) bash (Ubuntu WSL2 — helper check & build)',
+      extraCode: transparent
+        ? `cd ~/agent-sandbox\nsed -i 's/\\r$//' *.sh proxy/*.sh proxy-config/allowed-domains.txt proxy-config/profiles/*.txt\nchmod +x entrypoint.sh sandbox.sh proxy/*.sh\n${buildTransparentCmd.join('\n')}`
+        : `cd ~/agent-sandbox\nsed -i 's/\\r$//' *.sh proxy/*.sh\nchmod +x entrypoint.sh sandbox.sh proxy/*.sh\n${buildHelperCmd.join('\n')}`,
+      verify: '<code>podman images</code> shows <code>localhost/agent-sandbox:latest</code>' + (needProxyImg ? ' and <code>localhost/agent-proxy:latest</code>' : '') + '.',
+      details: ['<strong>Inspect what gets installed:</strong> Run <code>cat ~/agent-sandbox/Containerfile</code> anytime — it installs Ubuntu 26.04, <code>openssh-server</code>, <code>uv</code>, <code>pixi</code>, Node, Python, and non-root user <code>agent</code>.'],
+      docAnchor: '#setup',
+      docLabel: 'Section 4: Staging & Build'
+    });
+  } else if (state.fetch === 'offline') {
+    steps.push({
+      id: 'pa-stage-offline',
+      title: 'Unpack the offline starter script & build the container image',
+      where: 'wsl',
+      desc: 'Open <strong>Section 17</strong> of the Full Reference Guide, copy <code>bootstrap_wsl2.sh</code>, paste it in Ubuntu WSL2 to create <code>~/agent-sandbox</code> without GitHub access, then build (~1–2 GB, 3–8 min).',
+      codeLabel: 'bash (Ubuntu WSL2 — after unpacking ~/agent-sandbox)',
+      code: (transparent ? buildTransparentCmd : buildHelperCmd).join('\n'),
+      verify: '<code>podman images</code> shows <code>localhost/agent-sandbox:latest</code>.',
+      details: ['<strong>Why is it called "bootstrap"?</strong> It is a self-unpacking starter script holding all recipe files inside the HTML guide for completely offline installs.'],
+      docAnchor: '#files',
+      docLabel: 'Section 17: Offline Bootstrap Script'
+    });
+  } else {
+    steps.push({
+      id: 'pa-stage-git',
+      title: 'Clone the recipe in Ubuntu WSL2 & build the Ubuntu 26.04 template image',
+      where: 'wsl',
+      desc: 'Clone the repository directly inside Ubuntu WSL2 (clean Linux line endings automatically) and build the reusable container image (one-time ~1–2 GB download, 3–8 minutes).',
+      codeLabel: 'bash (Ubuntu WSL2)',
+      code: `git clone ${REPO_GIT} ~/agent-sandbox\n` + (transparent ? buildTransparentCmd : buildHelperCmd).join('\n'),
+      verify: '<code>podman images</code> shows <code>localhost/agent-sandbox:latest</code>' + (needProxyImg ? ' and <code>localhost/agent-proxy:latest</code>' : '') + '.',
+      details: ['<strong>Zero magic:</strong> Run <code>cat ~/agent-sandbox/Containerfile</code> to see every installed tool. Building once lets you wipe and recreate fresh containers in ~2 seconds later.'],
+      docAnchor: '#setup',
+      docLabel: 'Section 4: Stage & Build'
+    });
+  }
+
+  // SSH Key Step
+  const sshNoteConfig =
+`Host WSL2-Podman-Box
+    HostName 127.0.0.1
+    Port 2222
+    User agent
+    IdentityFile ~/.ssh/wsl2_podman_box_ed25519
+    IdentitiesOnly yes
+    ForwardAgent no
+    UserKnownHostsFile ~/.ssh/known_hosts_wsl2_podman_box
+    StrictHostKeyChecking accept-new`;
+
+  steps.push({
+    id: 'pa-ssh-keys',
+    title: 'Create your Windows SSH key & give Podman ONLY the public half',
+    where: 'ps',
+    desc: 'Generate a dedicated SSH keypair on Windows 11, register ONLY the <code>.pub</code> half as a Podman secret (<code>entrypoint.sh</code> strips any Windows CR safely inside Linux), and add <code>WSL2-Podman-Box</code> to Windows <code>~/.ssh/config</code>.',
+    codeLabel: '1) powershell (Windows 11 — keygen & Podman secret)',
+    code:
+`mkdir "$HOME\\.ssh" -Force | Out-Null
+ssh-keygen -t ed25519 -f "$HOME\\.ssh\\wsl2_podman_box_ed25519" -C "WSL2-Podman-Box"
+
+# Check existing secrets (if replacing an old key, run: wsl -d ${d} -- podman secret rm wsl2_podman_box_pubkey)
+wsl.exe -d ${d} -- podman secret ls
+Get-Content "$HOME\\.ssh\\wsl2_podman_box_ed25519.pub" -Raw | wsl.exe -d ${d} -- podman secret create wsl2_podman_box_pubkey -
+wsl.exe -d ${d} -- podman secret ls`,
+    extraCodeLabel: transparent ? '2) powershell (open ~/.ssh/config in Notepad, then paste the Host block below)' : '2) powershell (idempotently append Host WSL2-Podman-Box to ~/.ssh/config)',
+    extraCode: transparent
+      ? `notepad "$HOME\\.ssh\\config"\n\n# Paste these lines at the bottom of Notepad and save:\n${sshNoteConfig}`
+      : `if (-not (Test-Path "$HOME\\.ssh\\config") -or -not (Select-String -Path "$HOME\\.ssh\\config" -Pattern "Host WSL2-Podman-Box" -Quiet)) {\n@"\n\n${sshNoteConfig}\n"@ | Add-Content -Path "$HOME\\.ssh\\config" -Encoding ascii\n}`,
+    verify: '<code>podman secret ls</code> lists <code>wsl2_podman_box_pubkey</code>, and <code>notepad "$HOME\\.ssh\\config"</code> contains the <code>Host WSL2-Podman-Box</code> block.',
+    details: [
+      '<strong>Why pipe <code>.pub</code> directly?</strong> Keeping the command simple avoids PowerShell-to-WSL backslash escaping issues, while <code>entrypoint.sh</code> strips any Windows <code>\\r</code> cleanly inside Linux before configuring <code>authorized_keys</code>.',
+      '<strong>Why keep <code>ForwardAgent no</code>?</strong> Guarantees nothing inside the container can ever borrow your Windows SSH keys.'
+    ],
+    docAnchor: '#architecture',
+    docLabel: 'Section 12: SSH Zero-Trust Model'
+  });
+
+  // Launch + Audit Step
+  if (transparent) {
+    if (needProxyImg) {
+      steps.push({
+        id: 'pa-start-proxy',
+        title: 'Create internal network & start the Squid domain allowlist proxy',
+        where: 'wsl',
+        desc: `Remove any old container holding port <code>2222</code>, create the <code>--internal</code> Podman network, load your selected profiles (<code>${state.profiles.join(', ')}</code>), and start Squid.`,
+        codeLabel: 'bash (Ubuntu WSL2)',
+        code: buildTransparentProxyCmdBash(),
+        verify: '<code>podman ps</code> shows <code>WSL2-Podman-Proxy</code> as Up (forwarding port <code>2222</code> on localhost).',
+        details: ['<strong>How it works:</strong> <code>--network podman --network wsl2-podman-net</code> gives Squid one foot on the internet and one foot inside <code>wsl2-podman-net</code>. Your sandbox box only sits on <code>wsl2-podman-net</code>.'],
+        docAnchor: '#proxy-upgrade',
+        docLabel: 'Section 7: How Squid Proxy Works'
+      });
+    }
+
+    const verifyCmds = [
+      `podman ps`,
+      `podman exec -u agent WSL2-Podman-Box id`,
+      `podman exec -u agent WSL2-Podman-Box sh -c 'mountpoint /mnt/c 2>&1 || true'`
+    ];
+    if (state.gpu === 'auto') {
+      verifyCmds.push(`podman exec -u agent WSL2-Podman-Box nvidia-smi`);
+    }
+    if (state.level === 'l2' || state.level === 'l3') {
+      verifyCmds.push(`podman exec -u agent WSL2-Podman-Box sh -c 'sudo id 2>&1 || echo "OK: sudo blocked"; touch /etc/test-ro 2>&1 || echo "OK: rootfs read-only"'`);
+    }
+    if (needProxyImg) {
+      verifyCmds.push(`podman exec -u agent WSL2-Podman-Box curl -sS -I --max-time 5 https://pypi.org | head -n 1`);
+      verifyCmds.push(`podman exec -u agent WSL2-Podman-Box curl -sS -I --max-time 5 https://example.com | head -n 1`);
+    } else if (state.level === 'l3') {
+      verifyCmds.push(`podman exec -it -u agent WSL2-Podman-Box bash`);
+    }
+
+    steps.push({
+      id: 'pa-launch-transparent',
+      title: 'Start WSL2-Podman-Box transparently & read real security check outputs',
+      where: 'wsl',
+      desc: `Every isolation flag is printed openly below (watch them update as you toggle GPU, Level 1–3, or Proxy above). Run <code>podman run</code>, then verify real outputs.`,
+      codeLabel: '1) bash (Ubuntu WSL2 — create volume & run container)',
+      code: buildPodmanRunCmdBash(false),
+      extraCodeLabel: '2) bash (Ubuntu WSL2 — inspect running container)',
+      extraCode: verifyCmds.join('\n'),
+      verify: '<code>id</code> prints <code>uid=1000(agent)</code>, <code>/mnt/c</code> says <code>No such file or directory</code> (or not a mountpoint), and <code>podman ps</code> lists <code>WSL2-Podman-Box</code> as Up.' + (needProxyImg ? ' Expect <code>HTTP/2 200</code> for <code>pypi.org</code> and <code>403 Forbidden</code> for <code>example.com</code>.' : ''),
+      details: podmanFlagBullets(state.level === 'l2' || state.level === 'l3', needProxyImg, state.level === 'l3', state.gpu === 'auto', 2222, (state.level === 'l2' || state.level === 'l3') ? 2222 : 22, 'WSL2-Podman-Box'),
+      docAnchor: '#levels',
+      docLabel: 'Section 10: All Podman Flags Explained'
+    });
+  } else {
+    const envArr = [];
+    if (state.gpu === 'off') envArr.push('USE_GPU=0');
+    if (state.level === 'l2' || state.level === 'l3') envArr.push('HARDENED=1');
+    if (state.level === 'l3') envArr.push('OFFLINE=1');
+    else if (state.net === 'proxy') {
+      envArr.push('USE_PROXY=1');
+      envArr.push(`PROXY_PROFILES=${state.profiles.join(',')}`);
+    }
+    const envPrefix = envArr.length ? envArr.join(' ') + ' ' : '';
+
+    steps.push({
+      id: 'pa-launch-helper',
+      title: 'Launch via ./sandbox.sh & run the built-in security scorecard',
+      where: 'wsl',
+      desc: `Starts the container with your chosen options and runs <code>./sandbox.sh audit</code> to check every isolation lock automatically.`,
+      codeLabel: 'bash (Ubuntu WSL2)',
+      code: `cd ~/agent-sandbox\n${envPrefix}./sandbox.sh start\n./sandbox.sh audit` + (state.level === 'l3' ? `\n# Enter air-gapped shell:\npodman exec -it -u agent WSL2-Podman-Box bash` : ''),
+      verify: '<code>./sandbox.sh audit</code> passes all checks.',
+      details: [
+        '<strong>Peek under the hood (what <code>./sandbox.sh start</code> actually runs):</strong><pre style="margin-top:6px;border-radius:6px;"><code>' + escHtml(buildPodmanRunCmdBash(false)) + '</code></pre>'
+      ],
+      docAnchor: '#levels',
+      docLabel: 'Section 10: Security Levels & Audit'
+    });
+  }
+
+  if (state.level !== 'l3') {
+    steps.push({ id: 'pa-connect', ...ideStepFor('WSL2-Podman-Box') });
+  }
+
+  return steps;
+}
+
+function buildPodmanPathBSteps() {
+  const steps = [];
+  const transparent = state.style === 'transparent';
+  const needProxyImg = state.net === 'proxy' && state.level !== 'l3';
+
+  steps.push({
+    id: 'pb-prereqs',
+    title: 'Install Podman Desktop & Git on Windows 11 (one-time)',
+    where: 'ps',
+    desc: 'Install <strong>Podman Desktop</strong> (<a href="https://podman-desktop.io" target="_blank" rel="noopener">podman-desktop.io</a>) and <strong>Git for Windows</strong> (<a href="https://git-scm.com/download/win" target="_blank" rel="noopener">git-scm.com/download/win</a>) using the commands below or their installers. Then open <strong>Podman Desktop</strong> once and click <strong>Set up / Initialize Podman</strong> (creates the lightweight Linux VM automatically &mdash; ~1–2 min). Afterward, <strong>close and reopen PowerShell</strong> and run Box 2 to verify.',
+    codeLabel: '1) powershell (one-time install via winget — skip if already installed)',
+    code:
+`winget install RedHat.Podman-Desktop
+winget install Git.Git`,
+    extraCodeLabel: '2) powershell (after reopening PowerShell & initializing Podman Desktop — verify both work)',
+    extraCode:
+`podman --version
+git --version`,
+    verify: 'Both commands print version numbers (for example, <code>podman version 5.x</code> and <code>git version 2.x</code>).',
+    details: [
+      'Already installed both and initialized Podman Desktop? Check this step done and move directly to <strong>Step 2</strong>.',
+      '<strong>If Podman Desktop says WSL2 is not enabled yet:</strong> click its prompt to enable WSL2 and reboot Windows, or expand the manual WSL2 enable commands below:',
+      ...wslEnableDetails('Ubuntu')
+    ],
+    docAnchor: '#path-win11',
+    docLabel: 'Section 4: Path B (Podman Desktop)'
+  });
+
+  steps.push({
+    id: 'pb-podman-desktop',
+    title: 'Disconnect Windows C:\\ from Podman\'s Linux VM (Key Safety Lock)',
+    where: 'ps',
+    desc: 'By default, Windows shares your <code>C:\\</code> drive into Podman&rsquo;s managed Linux VM. Check that the VM is rootless, inspect <code>/etc/wsl.conf</code> inside it, and disable <strong>only <code>[automount]</code></strong> so nothing inside the sandbox can touch Windows files (leave <code>[interop]</code> alone inside Podman Desktop&rsquo;s VM).',
+    codeLabel: '1) powershell (check VM mode & inspect /etc/wsl.conf first)',
+    code:
+`podman machine inspect --format "{{.Rootful}}"
+podman machine ssh "[ -f /etc/wsl.conf ] && cat /etc/wsl.conf || echo '(No /etc/wsl.conf yet - safe to create)'"`,
+    extraCodeLabel: '2) powershell (turn off C:\\ automount, restart Podman VM, then verify)',
+    extraCode:
+`podman machine ssh "printf '\\n[automount]\\nenabled = false\\n' | sudo tee -a /etc/wsl.conf"
+podman machine stop
+podman machine start
+podman machine ssh "mountpoint /mnt/c; ls -A /mnt/c"`,
+    verify: '<code>Rootful</code> prints <code>false</code>, and <code>/mnt/c</code> prints either <code>not a mountpoint</code> or <code>No such file or directory</code> (both confirm Windows <code>C:\\</code> is disconnected!).',
+    details: [
+      'If <code>Rootful</code> printed <code>true</code>, create a rootless VM with <code>podman machine init --now agent-vm</code>.',
+      '<strong>Why separate lines?</strong> Running one command per line works reliably in built-in Windows PowerShell 5.1.'
+    ],
+    docAnchor: '#path-win11',
+    docLabel: 'Section 4: Path B (Podman Desktop)'
+  });
+
+  if (state.gpu === 'auto') {
+    steps.push({
+      id: 'pb-gpu',
+      title: 'Enable NVIDIA GPU passthrough (CDI) inside the Fedora Podman VM',
+      where: 'ps',
+      desc: 'Podman Desktop\'s Linux VM is Fedora-based. Install <code>nvidia-container-toolkit</code> inside the VM and generate <code>/etc/cdi/nvidia.yaml</code> so <code>--device nvidia.com/gpu=all</code> works.',
+      codeLabel: 'powershell (runs inside Podman VM via podman machine ssh)',
+      code:
+`podman machine ssh "curl -fsSL https://nvidia.github.io/libnvidia-container/stable/rpm/nvidia-container-toolkit.repo | sudo tee /etc/yum.repos.d/nvidia-container-toolkit.repo"
+podman machine ssh "sudo dnf install -y nvidia-container-toolkit"
+podman machine ssh "sudo mkdir -p /etc/cdi && sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml && sudo chmod 644 /etc/cdi/nvidia.yaml"
+podman machine ssh "nvidia-ctk cdi list"`,
+      verify: '<code>nvidia-ctk cdi list</code> prints <code>nvidia.com/gpu=all</code>.',
+      details: ['Keep the normal NVIDIA driver on Windows 11; if you want CPU-only instead, toggle Q3 to CPU-only.'],
+      docAnchor: '#path-win11',
+      docLabel: 'Section 4: Path B GPU CDI'
+    });
+  }
+
+  steps.push({
+    id: 'pb-clone-build',
+    title: 'Download the Sandbox Recipe & Build the Linux Image (Once)',
+    where: 'ps',
+    desc: 'Download the sandbox configuration folder into your Windows home folder and build the reusable <code>localhost/agent-sandbox:latest</code> Linux image once (~1–2 GB download, 3–8 minutes). After this one-time build, starting or resetting takes 2 seconds.',
+    codeLabel: 'powershell (Windows 11)',
+    code: transparent
+      ? `cd $HOME\ngit clone ${REPO_GIT}\ncd Agent-SandBox-Setup\npodman build -t localhost/agent-sandbox:latest .` + (needProxyImg ? `\npodman build -t localhost/agent-proxy:latest ./proxy` : '') + `\npodman images`
+      : `cd $HOME\ngit clone ${REPO_GIT}\ncd Agent-SandBox-Setup\npowershell -ExecutionPolicy Bypass -File .\\sandbox.ps1 check\npowershell -ExecutionPolicy Bypass -File .\\sandbox.ps1 build${needProxyImg ? ' -UseProxy' : ''}`,
+    verify: '<code>podman images</code> shows <code>localhost/agent-sandbox:latest</code>.',
+    details: [
+      '<code>cd $HOME</code> ensures you download into your own user folder (<code>C:\\Users\\&lt;YOU&gt;</code>) rather than <code>C:\\Windows\\System32</code>.',
+      'Run <code>Get-Content Containerfile</code> anytime to inspect every tool installed inside the image.'
+    ],
+    docAnchor: '#path-win11',
+    docLabel: 'Section 4: Path B Build'
+  });
+
+  const sshBConfig =
+`Host Win11-Podman-Box
+    HostName 127.0.0.1
+    Port 2223
+    User agent
+    IdentityFile ~/.ssh/win11_podman_box_ed25519
+    IdentitiesOnly yes
+    ForwardAgent no
+    UserKnownHostsFile ~/.ssh/known_hosts_win11_podman_box
+    StrictHostKeyChecking accept-new`;
+
+  steps.push({
+    id: 'pb-ssh',
+    title: 'Create a Private Key on Windows & Hand Podman ONLY the Lock (.pub)',
+    where: 'ps',
+    desc: 'Think of <code>ssh-keygen</code> as creating a <strong>key</strong> (private file, stays on Windows) and a <strong>padlock</strong> (<code>.pub</code> file, given to Podman). When asked for a passphrase, you can press <strong>Enter</strong> twice (or type a passphrase for extra protection). In Box 2, Notepad opens your SSH config &mdash; click <strong>Yes</strong> if Windows asks to create a new file, paste the lines below, press <code>Ctrl+S</code>, and close Notepad.',
+    codeLabel: '1) powershell (Windows 11 — keygen & Podman secret)',
+    code:
+`mkdir "$HOME\\.ssh" -Force | Out-Null
+ssh-keygen -t ed25519 -f "$HOME\\.ssh\\win11_podman_box_ed25519" -C "Win11-Podman-Box"
+
+podman secret ls
+Get-Content "$HOME\\.ssh\\win11_podman_box_ed25519.pub" -Raw | podman secret create win11_podman_box_pubkey -
+podman secret ls`,
+    extraCodeLabel: transparent ? '2) powershell (open ~/.ssh/config in Notepad, then paste the Host block below)' : '2) powershell (idempotently append Host Win11-Podman-Box)',
+    extraCode: transparent
+      ? `notepad "$HOME\\.ssh\\config"\n\n# Paste these lines at the bottom of Notepad, press Ctrl+S, and close Notepad:\n${sshBConfig}`
+      : `if (-not (Test-Path "$HOME\\.ssh\\config") -or -not (Select-String -Path "$HOME\\.ssh\\config" -Pattern "Host Win11-Podman-Box" -Quiet)) {\n@"\n\n${sshBConfig}\n"@ | Add-Content -Path "$HOME\\.ssh\\config" -Encoding ascii\n}`,
+    verify: '<code>podman secret ls</code> lists <code>win11_podman_box_pubkey</code>.',
+    details: [
+      '<strong>Private key stays on Windows:</strong> Only the public <code>.pub</code> lock is sent into Podman, and <code>ForwardAgent no</code> prevents anything inside the container from borrowing Windows keys.',
+      'Using port <code>2223</code> avoids any clash with Path A (port <code>2222</code>). If replacing an existing secret, run <code>podman secret rm win11_podman_box_pubkey</code> first.'
+    ],
+    docAnchor: '#architecture',
+    docLabel: 'Section 12: SSH Key Boundary'
+  });
+
+  if (transparent) {
+    if (needProxyImg) {
+      steps.push({
+        id: 'pb-proxy',
+        title: 'Create internal network & start Squid domain allowlist proxy (from PowerShell)',
+        where: 'ps',
+        desc: `Run these commands from Windows PowerShell inside your <code>Agent-SandBox-Setup</code> folder to build the isolated network, copy your selected domain profiles (<code>${state.profiles.join(', ')}</code>) into Squid, and start it.`,
+        codeLabel: 'powershell (Windows 11 — inside Agent-SandBox-Setup)',
+        code: buildTransparentProxyCmdPs(),
+        verify: '<code>podman ps</code> lists <code>Win11-Podman-Proxy</code> as Up (forwarding port <code>2223</code>).',
+        details: ['All outbound HTTP/HTTPS from <code>Win11-Podman-Box</code> must now pass through Squid on port 3128; direct IP egress is blocked by <code>--internal</code>.'],
+        docAnchor: '#proxy-upgrade',
+        docLabel: 'Section 7: Squid Proxy'
+      });
+    }
+
+    steps.push({
+      id: 'pb-launch-transparent',
+      title: 'Start Your Isolated Sandbox (Win11-Podman-Box)',
+      where: 'ps',
+      desc: 'Creates your persistent project folder (<code>win11-podman-home</code>) and starts the sandbox container. Every safety flag is shown openly below (expand <strong>More details</strong> to see what each flag does).',
+      codeLabel: '1) powershell (Windows 11 — create volume & run container)',
+      code: buildPodmanRunCmdPs(true),
+      extraCodeLabel: '2) powershell (Windows 11 — inspect container & confirm SSH works)',
+      extraCode: `podman ps\npodman exec -u agent Win11-Podman-Box id` + (state.gpu === 'auto' ? `\npodman exec -u agent Win11-Podman-Box nvidia-smi` : '') + (state.level === 'l3' ? `\npodman exec -it -u agent Win11-Podman-Box bash` : `\nssh Win11-Podman-Box "id && hostname"`),
+      verify: '<code>id</code> prints <code>uid=1000(agent)</code> and <code>ssh Win11-Podman-Box "id && hostname"</code> prints <code>uid=1000(agent)</code> and <code>Win11-Podman-Box</code>.',
+      details: podmanFlagBullets(state.level === 'l2' || state.level === 'l3', needProxyImg, state.level === 'l3', state.gpu === 'auto', 2223, (state.level === 'l2' || state.level === 'l3') ? 2222 : 22, 'Win11-Podman-Box'),
+      docAnchor: '#levels',
+      docLabel: 'Section 10: Podman Flags'
+    });
+  } else {
+    const gpuFlag = state.gpu === 'off' ? ' -CpuOnly' : '';
+    const lvlFlag = state.level === 'l2' ? ' -Hardened' : (state.level === 'l3' ? ' -Hardened -Offline' : '');
+    const netFlag = needProxyImg ? ` -UseProxy -ProxyProfiles ${state.profiles.join(',')}` : '';
+    steps.push({
+      id: 'pb-launch-helper',
+      title: 'Start Win11-Podman-Box & run security audit via sandbox.ps1',
+      where: 'ps',
+      desc: 'Launch the container from PowerShell and verify every lock.',
+      codeLabel: 'powershell (Windows 11)',
+      code: `powershell -ExecutionPolicy Bypass -File .\\sandbox.ps1 start${gpuFlag}${lvlFlag}${netFlag}\npowershell -ExecutionPolicy Bypass -File .\\sandbox.ps1 audit` + (state.level === 'l3' ? `\npodman exec -it -u agent Win11-Podman-Box bash` : ''),
+      verify: '<code>audit</code> passes cleanly.',
+      details: [
+        '<strong>Peek under the hood (equivalent PowerShell <code>podman run</code>):</strong><pre style="margin-top:6px;border-radius:6px;"><code>' + escHtml(buildPodmanRunCmdPs(true)) + '</code></pre>'
+      ],
+      docAnchor: '#levels',
+      docLabel: 'Section 10: Security Levels'
+    });
+  }
+
+  if (state.level !== 'l3') {
+    steps.push({ id: 'pb-connect', ...ideStepFor('Win11-Podman-Box') });
+  }
+  return steps;
+}
+
+function getDailyCard() {
+  const isWslOnly = state.style !== 'script' && state.path === 'wsl_only';
+  if (isWslOnly) {
+    const d = sanitizeDistro(state.distro);
+    return {
+      title: 'Daily Routine & Upgrading to Podman Later (Ubuntu WSL2 Starter)',
+      intro: `Open <strong>Ubuntu</strong> from the Start menu (or run <code>wsl -d ${escHtml(d)}</code> in PowerShell) to work safely in <code>~/workspace</code> with Windows <code>C:\\</code> disconnected.`,
+      codeLabel: '1) bash (Ubuntu WSL2 — daily workspace & agent session)',
+      code:
+`cd ~/workspace
+tmux new -As work
+# Or launch your CLI directly: opencode  |  claude  |  agy`,
+      extraCodeLabel: '2) powershell (Windows 11 — copy files into Ubuntu safely without mounting C:\\)',
+      extraCode:
+`# Copy a Windows folder into ~/workspace inside Ubuntu (one-way, zero C:\\ mount):
+cmd /c "tar -cf - my-data | wsl -d ${d} -- tar -xf - -C ~/workspace"
+
+# Copy results out from Ubuntu back to Windows PowerShell current folder:
+cmd /c "wsl -d ${d} -- tar -cf - -C ~/workspace results | tar -xf -"`,
+      faqs: [
+        { q: 'What is already protected in Starter mode (and what is not)?', a: 'Windows <code>C:\\</code> and <code>.exe</code> interop are turned off (<code>/etc/wsl.conf</code>), keeping coding sessions inside the WSL2 Linux virtual disk. Note: outbound internet/LAN access and WSL2-stored credentials remain open until you add Stage 3 (Rootless Podman) or Stage 4 (Squid / Air-Gap).' },
+        { q: 'What do I gain by adding Rootless Podman later?', a: 'A throwaway OS layer (2-second reset without wiping <code>~/workspace</code>), encrypted Windows Desktop Remote-SSH, NVIDIA GPU isolation, read-only rootfs (Level 2), and Squid allowlist proxy.' },
+        { q: 'Do I have to redo WSL2 if I upgrade later?', a: 'No! Switch <strong>Question 2</strong> above to <strong>Path A: Ubuntu WSL2 + Rootless Podman</strong> and pick <strong>Already isolated (C:\\ unmounted)</strong>.' },
+        { q: 'Can I turn C:\\ automount back on for convenience?', a: '<strong>No.</strong> Never re-enable <code>[automount]</code> or <code>[interop]</code> in <code>/etc/wsl.conf</code> &mdash; use <code>tar</code> pipes above or upgrade to Podman SFTP.' }
+      ],
+      docAnchor: '#compare',
+      docLabel: 'Section 9: WSL2 vs Rootless Podman'
+    };
+  }
+
+  const isPathB = state.style !== 'script' && state.path === 'win11';
+  const boxName = isPathB ? 'Win11-Podman-Box' : 'WSL2-Podman-Box';
+  const volName = isPathB ? 'win11-podman-home' : 'wsl2-podman-home';
+  const khFile = isPathB ? 'known_hosts_win11_podman_box' : 'known_hosts_wsl2_podman_box';
+  const modeName = state.level === 'l3'
+    ? 'offline'
+    : (state.level === 'l2'
+        ? (state.net === 'proxy' ? 'hardened-proxy' : 'hardened')
+        : (state.net === 'proxy' ? 'proxy' : 'standard'));
+
+  if (isPathB) {
+    return {
+      title: 'Daily Routine, Mode Switching & Safe File Transfers (Path B)',
+      intro: `Daily startup takes ~5 seconds, and deleting <code>${boxName}</code> never deletes files inside <code>${volName}</code>.`,
+      codeLabel: 'powershell (Windows 11)',
+      code:
+`podman start ${boxName}
+podman stop ${boxName}
+podman exec -it -u agent ${boxName} bash
+
+# Recreate OS container cleanly in '${modeName}' mode (keeps ${volName}):
+powershell -ExecutionPolicy Bypass -File .\\sandbox.ps1 mode ${modeName}
+
+# Export outputs safely (skips symlinks via O_NOFOLLOW):
+powershell -ExecutionPolicy Bypass -File .\\sandbox.ps1 export .\\safe-results -IoDir /home/user/sandbox-io` +
+      (state.level !== 'l3' ? `\n# Or upload files cleanly via SCP (no C:\\ mounts):\nscp -r .\\my-dataset Win11-Podman-Box:/home/agent/workspace/` : ''),
+      extraCodeLabel: null,
+      extraCode: null,
+      faqs: [
+        { q: 'Can I lock myself out if I lose my SSH key?', a: `No. Run <code>podman exec -it -u agent ${boxName} bash</code> in PowerShell anytime and replace the public key secret.` },
+        { q: 'Why did SSH say HOSTKEY_REJECTED?', a: `Normal after recreating a container (fresh server host key). Run: <code>Remove-Item "$HOME\\.ssh\\${khFile}"</code>.` },
+        { q: 'Do I lose my work if I remove the container?', a: `No. <code>podman rm -f</code> only deletes the OS shell; your data stays inside volume <code>${volName}</code>.` },
+        { q: 'Where do container images & volumes run?', a: `Inside Podman Desktop's isolated Linux VM (with <code>[automount]</code> disabled, completely separate from <code>C:\\</code>).` }
+      ],
+      docAnchor: '#file-transfer',
+      docLabel: 'Section 6: File Transfer & Section 15 Maintenance'
+    };
+  }
+
+  return {
+    title: 'Daily Routine, Resetting the OS & Moving Files Safely (Path A)',
+    intro: `Daily startup takes ~5 seconds, and deleting <code>${boxName}</code> never deletes files inside <code>${volName}</code>.`,
+    codeLabel: '1) bash (Ubuntu WSL2 — start / stop / switch modes without losing your volume)',
+    code:
+`podman start ${boxName}
+podman stop ${boxName}
+podman exec -it -u agent ${boxName} bash
+
+# Reset OS shell safely preserving your chosen '${modeName}' configuration (via sandbox.sh):
+cd ~/agent-sandbox && ./sandbox.sh mode ${modeName}`,
+    extraCodeLabel: state.level === 'l3' ? null : '2) powershell (Windows 11 — upload/download files via SCP without C:\\ mounts)',
+    extraCode: state.level === 'l3' ? null : `scp -r .\\my-dataset WSL2-Podman-Box:/home/agent/workspace/\nscp -r WSL2-Podman-Box:/home/agent/workspace/results .\\results`,
+    faqs: [
+      { q: 'Can I lock myself out if I lose my SSH key?', a: `Never. Run <code>podman exec -it -u agent ${boxName} bash</code> in WSL2 to enter without SSH, and swap the public key secret.` },
+      { q: 'Why did SSH say HOSTKEY_REJECTED?', a: `Normal whenever you recreate a container. In PowerShell run: <code>Remove-Item "$HOME\\.ssh\\${khFile}"</code>.` },
+      { q: 'Do I lose my work if I delete the container?', a: `No. <code>podman rm -f</code> only wipes the OS layer; your files live separately in Podman volume <code>${volName}</code>.` },
+      { q: 'Why did my box stop after closing Ubuntu?', a: 'WSL2 sleeps ~8s after the last window closes. Keep one Ubuntu window minimized or run <code>sudo loginctl enable-linger $USER</code> once.' }
+    ],
+    docAnchor: '#file-transfer',
+    docLabel: 'Section 6: Moving Files & Section 15 Maintenance'
+  };
+}
+
+function updateProgressAndStyles() {
+  const checks = Array.from(document.querySelectorAll('.step-check'));
+  const total = checks.length;
+  const doneCount = checks.filter(c => c.checked).length;
+  checks.forEach(c => {
+    const card = c.closest('.step-card');
+    if (card) card.classList.toggle('done', c.checked);
+  });
+  const pct = total ? Math.round((doneCount / total) * 100) : 0;
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-text').textContent = `${doneCount} / ${total} done`;
+}
+
+function render() {
+  const distro = sanitizeDistro(state.distro);
+  let steps = [];
+  let summary = '';
+
+  if (state.style === 'agent') {
+    steps = buildAgentSteps(distro);
+    summary = 'AI-guided mode — copy the tailored prompt below into Antigravity, Claude Code, Codex, or OpenCode.';
+  } else if (state.style === 'script') {
+    steps = buildScriptSteps(distro);
+    summary = `Guided PowerShell installer (setup-win11.ps1) for Path A on Ubuntu WSL2 "${distro}".`;
+  } else if (state.path === 'wsl_only') {
+    steps = buildWslOnlySteps(distro);
+    summary = `Starter: Ubuntu WSL2 Only (${distro} | No Podman | No GPU setup | C:\\ disconnected) — upgrade to Path A Podman anytime!`;
+  } else if (state.path === 'win11') {
+    steps = buildPodmanPathBSteps();
+    summary = `Path B (${state.style === 'transparent' ? 'Transparent podman commands' : 'sandbox.ps1 helper'} | ${state.level.toUpperCase()} | ${state.gpu === 'off' ? 'CPU-only' : 'NVIDIA GPU'} | ${state.level === 'l3' ? 'Air-gapped' : (state.net === 'proxy' ? 'Squid: ' + state.profiles.join(',') : 'Direct Net')}).`;
+  } else {
+    steps = buildPodmanPathASteps(distro);
+    summary = `Path A (${state.style === 'transparent' ? 'Transparent podman commands' : 'sandbox.sh helper'} | ${distro} | ${state.level.toUpperCase()} | ${state.gpu === 'off' ? 'CPU-only' : 'NVIDIA GPU'} | ${state.level === 'l3' ? 'Air-gapped' : (state.net === 'proxy' ? 'Squid: ' + state.profiles.join(',') : 'Direct Net')}).`;
+  }
+
+  document.getElementById('plan-title').textContent = `Your Tailored Plan (${steps.length} ${steps.length === 1 ? 'Step' : 'Steps'})`;
+  document.getElementById('plan-subtitle').textContent = summary;
+
+  const container = document.getElementById('steps-container');
+  let htmlOut = '';
+
+  steps.forEach((st, idx) => {
+    const checked = !!state.done[st.id];
+    const extraCodeHtml = st.extraCode ? `
+      <div class="code-wrap">
+        <div class="code-bar"><span>${escHtml(st.extraCodeLabel || 'terminal')}</span><button class="copy-btn" type="button" onclick="copyBtn(this)">Copy</button></div>
+        <pre><code>${escHtml(st.extraCode)}</code></pre>
+      </div>` : '';
+    const verifyHtml = st.verify ? `<div class="verify-box">${st.verify.includes('<strong>') ? st.verify : '<strong>Verify it worked:</strong> ' + st.verify}</div>` : '';
+    const detailsList = (st.details || []).map(d => `<li>${d}</li>`).join('');
+
+    htmlOut += `
+    <article class="step-card${checked ? ' done' : ''}" data-step-id="${escHtml(st.id)}">
+      <div class="step-top">
+        <div class="step-title-wrap">
+          <input class="step-check" type="checkbox" id="chk-${escHtml(st.id)}" ${checked ? 'checked' : ''} onchange="toggleStepDone('${escHtml(st.id)}', this.checked)">
+          <label class="step-title" for="chk-${escHtml(st.id)}"><strong>Step ${idx + 1}:</strong> ${escHtml(st.title)}</label>
+        </div>
+        ${whereBadge(st.where)}
+      </div>
+      <p class="step-desc">${st.desc}</p>
+      <div class="code-wrap">
+        <div class="code-bar"><span>${escHtml(st.codeLabel || 'terminal')}</span><button class="copy-btn" type="button" onclick="copyBtn(this)">Copy</button></div>
+        <pre><code>${escHtml(st.code)}</code></pre>
+      </div>
+      ${extraCodeHtml}
+      ${verifyHtml}
+      <div class="step-footer">
+        <details class="step-more">
+          <summary>More details, flag breakdown &amp; troubleshooting</summary>
+          <div class="step-more-body"><ul>${detailsList}</ul></div>
+        </details>
+        <a class="doc-jump" href="Agent_Sandbox_Guide_Win11.html${escHtml(st.docAnchor || '#setup')}" target="_blank" rel="noopener">Jump to ${escHtml(st.docLabel || 'Full Reference')} &rarr;</a>
+      </div>
+    </article>`;
+  });
+
+  const daily = getDailyCard();
+  const dailyExtraHtml = daily.extraCode ? `
+    <div class="code-wrap">
+      <div class="code-bar"><span>${escHtml(daily.extraCodeLabel)}</span><button class="copy-btn" type="button" onclick="copyBtn(this)">Copy</button></div>
+      <pre><code>${escHtml(daily.extraCode)}</code></pre>
+    </div>` : '';
+  const faqsHtml = daily.faqs.map(f => `<div class="faq-item"><strong>${escHtml(f.q)}</strong>${f.a}</div>`).join('');
+
+  htmlOut += `
+  <section class="panel" style="margin-top:20px; border-left: 5px solid #15803d;">
+    <div class="panel-header" style="margin-bottom:8px;">
+      <h2>${escHtml(daily.title)}</h2>
+      <a class="doc-jump" href="Agent_Sandbox_Guide_Win11.html${escHtml(daily.docAnchor)}" target="_blank" rel="noopener">Jump to ${escHtml(daily.docLabel)} &rarr;</a>
+    </div>
+    <p class="step-desc">${daily.intro}</p>
+    <div class="code-wrap">
+      <div class="code-bar"><span>${escHtml(daily.codeLabel)}</span><button class="copy-btn" type="button" onclick="copyBtn(this)">Copy</button></div>
+      <pre><code>${escHtml(daily.code)}</code></pre>
+    </div>
+    ${dailyExtraHtml}
+    <div class="faq-grid">${faqsHtml}</div>
+  </section>`;
+
+  container.innerHTML = htmlOut;
+  updateProgressAndStyles();
+}
+
+function copyBtn(btn) {
+  const code = btn.closest('.code-wrap').querySelector('pre code').innerText;
+  const markCopied = () => {
+    const prev = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = prev, 1400);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(code).then(markCopied).catch(() => fallbackCopy(code, markCopied));
+  } else {
+    fallbackCopy(code, markCopied);
+  }
+}
+
+function fallbackCopy(text, onDone) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    onDone();
+  } catch (_) {}
+}
+
+syncControls();
+render();
+</script>
+</body>
+</html>

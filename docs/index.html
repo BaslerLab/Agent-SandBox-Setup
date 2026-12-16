@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Windows 11 Isolated WSL2 AI Setup — 5 Simple Steps</title>
+<style>
+  :root {
+    --navy: #1b365d;
+    --slate: #2b5b84;
+    --teal: #0f766e;
+    --teal-bg: #f0fdfa;
+    --teal-bd: #99f6e4;
+    --amber: #b45309;
+    --amber-bg: #fffbeb;
+    --amber-bd: #fcd34d;
+    --blue-bg: #eff6ff;
+    --blue-bd: #bfdbfe;
+    --bg: #f4f7fb;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #475569;
+    --border: #dbe3ee;
+    --code-bg: #0f172a;
+    --code-fg: #e2e8f0;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  a { color: var(--slate); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+  code {
+    background: #e2e8f0;
+    color: #0f172a;
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-size: 0.9em;
+  }
+  .page {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 24px 18px 64px;
+  }
+  .hero {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--slate) 100%);
+    color: #ffffff;
+    border-radius: 16px;
+    padding: 28px 28px 24px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+    margin-bottom: 24px;
+  }
+  .hero-badge {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
+  .hero h1 {
+    margin: 0 0 10px;
+    font-size: 27px;
+    line-height: 1.25;
+  }
+  .hero p {
+    margin: 0 0 18px;
+    color: #e2e8f0;
+    font-size: 15.5px;
+  }
+  .hero-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .hero-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 9px 15px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    text-decoration: none;
+    transition: background 0.15s ease;
+  }
+  .hero-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+    text-decoration: none;
+  }
+  .hero-btn.primary {
+    background: #14b8a6;
+    border-color: #14b8a6;
+    color: #042f2e;
+    font-weight: 700;
+  }
+  .hero-btn.primary:hover {
+    background: #2dd4bf;
+  }
+  .section-title {
+    font-size: 20px;
+    color: var(--navy);
+    margin: 28px 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .progress-pill {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--teal);
+    background: var(--teal-bg);
+    border: 1px solid var(--teal-bd);
+    padding: 4px 12px;
+    border-radius: 999px;
+  }
+  .glossary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .glossary-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--slate);
+    border-radius: var(--radius);
+    padding: 15px 16px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  }
+  .glossary-card h3 {
+    margin: 0 0 6px;
+    font-size: 15px;
+    color: var(--navy);
+  }
+  .glossary-card p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .callout {
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    margin: 14px 0 18px;
+    border: 1px solid var(--blue-bd);
+    background: var(--blue-bg);
+  }
+  .callout.amber {
+    background: var(--amber-bg);
+    border-color: var(--amber-bd);
+  }
+  .callout.red {
+    background: #fef2f2;
+    border: 2px solid #fca5a5;
+    border-left: 6px solid #b91c1c;
+    color: #7f1d1d;
+  }
+  .callout.red a {
+    color: #991b1b;
+    font-weight: 600;
+    text-decoration: underline;
+  }
+  .callout.teal {
+    background: var(--teal-bg);
+    border-color: var(--teal-bd);
+  }
+  .callout-title {
+    font-weight: 700;
+    color: var(--navy);
+    margin-bottom: 4px;
+    font-size: 15px;
+  }
+  .callout.amber .callout-title { color: #92400e; }
+  .callout.red .callout-title { color: #991b1b; font-weight: 800; }
+  .callout.teal .callout-title { color: #115e59; }
+  .step-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+    margin-bottom: 18px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  }
+  .step-card.done {
+    border-color: var(--teal-bd);
+    background: #fcfffe;
+  }
+  .step-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .step-num {
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: var(--navy);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 2px;
+  }
+  .step-card.done .step-num {
+    background: var(--teal);
+  }
+  .step-head-text {
+    flex: 1;
+  }
+  .step-head-text h2 {
+    margin: 0 0 3px;
+    font-size: 18px;
+    color: var(--navy);
+  }
+  .step-where {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #1e40af;
+    border: 1px solid #c7d2fe;
+  }
+  .step-where.ubuntu {
+    background: #ecfdf5;
+    color: #065f46;
+    border-color: #a7f3d0;
+  }
+  .step-where.app {
+    background: #fef3c7;
+    color: #92400e;
+    border-color: #fde68a;
+  }
+  .step-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+  }
+  .step-check input {
+    width: 17px;
+    height: 17px;
+    accent-color: var(--teal);
+    cursor: pointer;
+  }
+  .cmd-item {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 15px;
+    margin-top: 12px;
+    background: #f8fafc;
+  }
+  .cmd-label {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--navy);
+    margin-bottom: 4px;
+  }
+  .cmd-why {
+    font-size: 13.5px;
+    color: var(--muted);
+    margin: 0 0 8px;
+  }
+  .code-wrap {
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #1e293b;
+    background: var(--code-bg);
+  }
+  .code-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    background: #1e293b;
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .copy-btn {
+    border: 1px solid #475569;
+    background: #334155;
+    color: #f8fafc;
+    border-radius: 6px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .copy-btn:hover { background: #475569; }
+  .copy-btn.copied {
+    background: #0f766e;
+    border-color: #14b8a6;
+    color: #ffffff;
+  }
+  pre {
+    margin: 0;
+    padding: 11px 13px;
+    color: var(--code-fg);
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .see-box {
+    margin-top: 7px;
+    font-size: 13px;
+    color: #065f46;
+    background: #ecfdf5;
+    border-left: 3px solid #10b981;
+    padding: 6px 10px;
+    border-radius: 0 6px 6px 0;
+  }
+  details {
+    margin-top: 12px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 13px;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 13.5px;
+    color: var(--slate);
+  }
+  .app-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .app-card {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 14px;
+  }
+  .app-card h4 {
+    margin: 0 0 6px;
+    font-size: 14.5px;
+    color: var(--navy);
+  }
+  .app-card ol {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .upgrade-banner {
+    background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+    color: #ffffff;
+    border-radius: 14px;
+    padding: 22px 24px;
+    margin-top: 28px;
+  }
+  .upgrade-banner h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+  }
+  .upgrade-banner p {
+    margin: 0 0 14px;
+    color: #ccfbf1;
+    font-size: 14.5px;
+  }
+  .upgrade-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  footer {
+    margin-top: 32px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <header class="hero">
+    <span class="hero-badge">Beginner Start &bull; 5 Simple Steps &bull; Isolated Ubuntu WSL2</span>
+    <h1>Windows 11 AI Coding Setup &mdash; Isolated WSL2 Quick Start</h1>
+    <p>Start from a plain Windows 11 PC and reach a safely isolated Ubuntu Linux workspace, pin or browse it via Windows Explorer (<code>Z:</code> for drag-and-drop), and connect <strong>Antigravity</strong>, <strong>Claude Desktop</strong>, or <strong>OpenCode</strong> in WSL2.</p>
+    <div class="hero-links">
+      <a class="hero-btn primary" href="wizard.html">Need GPU, Rootless Podman, Level 2/3 or Squid Proxy? Open Interactive Wizard &rarr;</a>
+      <a class="hero-btn" href="Agent_Sandbox_Guide_Win11.html">Full Handbook (18 Sections)</a>
+      <a class="hero-btn" href="Agent_Sandbox_Guide_Win11.docx">Word Handout (.docx)</a>
+      <a class="hero-btn" href="Agent_Sandbox_QuickStart.pptx">Quick-Start Slides (5 Slides, .pptx)</a>
+      <a class="hero-btn" href="https://github.com/BaslerLab/Agent-SandBox-Setup" target="_blank" rel="noopener">GitHub Repo</a>
+    </div>
+  </header>
+
+  <h2 class="section-title">
+    <span>What Is What? (1-Minute Plain-English Overview)</span>
+  </h2>
+  <section class="glossary-grid" aria-label="What is what glossary">
+    <div class="glossary-card">
+      <h3>1. PowerShell (Windows)</h3>
+      <p>The Windows command window. Used here only to check/install WSL2, run <code>wsl --shutdown</code>, and map Ubuntu&rsquo;s folder as a Windows drive (<code>Z:</code>).</p>
+    </div>
+    <div class="glossary-card">
+      <h3>2. Ubuntu WSL2 (Linux Box)</h3>
+      <p>A lightweight Linux computer inside Windows where AI agents work in <code>~/workspace</code>. Open it anytime from Start Menu (<strong>Ubuntu</strong>), <strong>Windows Terminal</strong>, or <code>wsl -d Ubuntu</code>.</p>
+    </div>
+    <div class="glossary-card">
+      <h3>3. <code>/etc/wsl.conf</code> (One-Way Fence)</h3>
+      <p>Turns off <code>[automount]</code> and <code>[interop]</code> so Linux cannot see your Windows <code>C:\</code> drive or run Windows <code>.exe</code> tools.</p>
+    </div>
+    <div class="glossary-card">
+      <h3>4. <code>\\wsl.localhost\Ubuntu</code> &amp; Desktop Apps</h3>
+      <p>Windows Explorer can browse Ubuntu (<code>Z:</code> for one-way drag-and-drop), while Desktop AI apps connect directly to Ubuntu WSL2.</p>
+    </div>
+  </section>
+
+  <div class="callout amber" role="note">
+    <div class="callout-title">University of Basel Managed PC? Check WSL2 Activation First</div>
+    <div>If WSL2 is not activated on your University of Basel Windows PC, write to <a href="mailto:support-its@unibas.ch"><strong>support-its@unibas.ch</strong></a> (<strong>Support ITS of the University of Basel</strong>), send them your <strong>Computer ID</strong> (usually printed on a sticker on the machine), and ask them to activate <strong>WSL2</strong> (and <em>Virtual Machine Platform</em>). Once ITS activates it, the rest of the setup works without Windows Administrator rights.</div>
+  </div>
+
+  <div class="callout red" role="note">
+    <div class="callout-title">&#9888; WARNING &mdash; NOT AN APPROVED SYSTEM (Public &amp; Non-Sensitive Experimentation Only)</div>
+    <div>This sandbox and proxy guide has <strong>not</strong> undergone a University of Basel <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Data-protection-review.html" target="_blank" rel="noopener">Data Protection Review</a> (DPO + CISO protection needs analysis / DPIA) and carries <strong>no Commissioned Data Processing Contract / Data Processing Agreement (CDPC / DPA)</strong> for external cloud LLMs&mdash;it is <strong>not approved, reviewed, or certified in any way</strong> as an institutional service. It exists solely to make local testing, coding, and experimentation with non-personal / public data safer for your workstation. <strong>Never</strong> use it with Confidential (Class II: e.g., personal, HR/student, or unpublished sensitive research data) or Secret (Class III: e.g., medical/patient/genetic/HRA data, confidential contracts, or keys/credentials)&mdash;note that <strong>pseudonymized data is still personal data</strong> under <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Legal-grounds.html" target="_blank" rel="noopener">Basel-Stadt IDG-BS / Swiss FADP / EU-GDPR</a> and that any sensitive file in a mixed folder raises the <strong>protection class of the whole folder</strong>&mdash;because external LLMs still receive accessed context, and university members bear joint responsibility under the mandatory data &amp; information classification directive (effective Oct 1, 2025). Official UniBas resources: <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection.html" target="_blank" rel="noopener">Data Protection Portal</a> &bull; <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Data-protection-review.html" target="_blank" rel="noopener">Approval of New IT Services &amp; Review</a> &bull; <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Data-protection-in-teaching-and-research.html" target="_blank" rel="noopener">Teaching &amp; Research (CDPC / Consent)</a> &bull; <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Data-protection-Glossary-and-FAQ.html" target="_blank" rel="noopener">Glossary &amp; FAQ</a> &bull; <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/E-learning-Tool-and-training.html" target="_blank" rel="noopener">Trainings &amp; Data Classification</a> &mdash; contact <a href="mailto:datenschutz@unibas.ch">datenschutz@unibas.ch</a> (Tel. <code>+41 61 207 31 22</code>).</div>
+  </div>
+
+  <h2 class="section-title">
+    <span>5-Step Walkthrough (One Command at a Time)</span>
+    <span class="progress-pill" id="progressPill">0 of 5 steps checked</span>
+  </h2>
+
+  <!-- STEP 1 -->
+  <article class="step-card" id="step-1">
+    <div class="step-head">
+      <div class="step-num">1</div>
+      <div class="step-head-text">
+        <h2>Check whether WSL2 is activated on your Windows 11 PC</h2>
+        <span class="step-where">Run in Windows PowerShell</span>
+      </div>
+      <label class="step-check"><input type="checkbox" data-step="1" /> Done</label>
+    </div>
+
+    <div class="cmd-item">
+      <div class="cmd-label">1. Check WSL status</div>
+      <p class="cmd-why">Checks whether Windows Subsystem for Linux 2 is already turned on and up to date on your machine.</p>
+      <div class="code-wrap">
+        <div class="code-bar"><span>Windows PowerShell</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+        <pre><code>wsl --status</code></pre>
+      </div>
+      <div class="see-box"><strong>What you should see:</strong> <code>Default Version: 2</code> and a WSL kernel version line. If it fails or says the feature is not enabled, contact <strong>support-its@unibas.ch</strong> with your <strong>Computer ID</strong> (or open the personal-PC note below).</div>
+    </div>
+
+    <details>
+      <summary>Personal Windows 11 PC with Admin rights? How to enable WSL2 manually</summary>
+      <p class="cmd-why" style="margin-top:8px;">Only needed if <code>wsl --status</code> fails on a personal PC where you are Administrator (right-click Start &rarr; Terminal (Admin) / PowerShell as Administrator):</p>
+      <div class="cmd-item">
+        <div class="cmd-label">Enable Windows Subsystem for Linux</div>
+        <div class="code-wrap">
+          <div class="code-bar"><span>PowerShell (Admin)</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+          <pre><code>dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart</code></pre>
+        </div>
+      </div>
+      <div class="cmd-item">
+        <div class="cmd-label">Enable Virtual Machine Platform, then reboot Windows</div>
+        <div class="code-wrap">
+          <div class="code-bar"><span>PowerShell (Admin)</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+          <pre><code>dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart</code></pre>
+        </div>
+      </div>
+      <div class="cmd-item">
+        <div class="cmd-label">After rebooting Windows, set WSL2 as default and update</div>
+        <div class="code-wrap">
+          <div class="code-bar"><span>PowerShell (Admin)</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+          <pre><code>wsl --set-default-version 2</code></pre>
+        </div>
+        <div class="code-wrap" style="margin-top:8px;">
+          <div class="code-bar"><span>PowerShell (Admin)</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+          <pre><code>wsl --update</code></pre>
+        </div>
+      </div>
+    </details>
+  </article>
+
+  <!-- STEP 2 -->
+  <article class="step-card" id="step-2">
+    <div class="step-head">
+      <div class="step-num">2</div>
+      <div class="step-head-text">
+        <h2>Install Ubuntu inside WSL2 and verify Version 2</h2>
+        <span class="step-where">Run in Windows PowerShell</span>
+      </div>
+      <label class="step-check"><input type="checkbox" data-step="2" /> Done</label>
+    </div>
+
+    <div class="cmd-item">
+      <div class="cmd-label">2a. Install Ubuntu (skip if Ubuntu is already listed in 2b)</div>
+      <p class="cmd-why">Downloads Ubuntu inside WSL2. When it finishes, Ubuntu asks you to pick a short Linux username (example: <code>marek</code>) and password &mdash; remember your username for Step 4c. <em>(If the Microsoft Store is blocked on a managed PC after ITS enables WSL2, run <code>wsl --install --web-download -d Ubuntu</code> instead.)</em></p>
+      <div class="code-wrap">
+        <div class="code-bar"><span>Windows PowerShell</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+        <pre><code>wsl --install -d Ubuntu</code></pre>
+      </div>
+      <div class="see-box"><strong>What you should see:</strong> Ubuntu installs and opens a Linux prompt like <code>marek@PC-NAME:~$</code>. Keep that Ubuntu window open.</div>
+    </div>
+
+    <div class="cmd-item">
+      <div class="cmd-label">2b. Confirm Ubuntu runs on WSL VERSION 2</div>
+      <p class="cmd-why">Verifies that your distro is named <code>Ubuntu</code> and uses WSL version <code>2</code> (not version 1).</p>
+      <div class="code-wrap">
+        <div class="code-bar"><span>Windows PowerShell</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+        <pre><code>wsl -l -v</code></pre>
+      </div>
+      <div class="see-box"><strong>What you should see:</strong> A table showing <code>Ubuntu</code> with <code>VERSION 2</code>. (If it says version <code>1</code>, run <code>wsl --set-version Ubuntu 2</code>.)</div>
+    </div>
+  </article>
+
+  <!-- STEP 3 -->
+  <article class="step-card" id="step-3">
+    <div class="step-head">
+      <div class="step-num">3</div>
+      <div class="step-head-text">
+        <h2>Isolate Ubuntu from your Windows <code>C:\</code> drive</h2>
+        <span class="step-where ubuntu">Run inside Ubuntu, then restart from PowerShell</span>
+      </div>
+      <label class="step-check"><input type="checkbox" data-step="3" /> Done</label>
+    </div>
+
+    <div class="cmd-item">
+      <div class="cmd-label">3a. Inspect your current WSL config</div>
+      <p class="cmd-why">Checks if <code>/etc/wsl.conf</code> already exists inside Ubuntu (on a brand-new Ubuntu it says <em>No such file or directory</em>, which is normal).</p>
+      <div class="code-wrap">
+        <div class="code-bar"><span>Ubuntu Terminal</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+        <pre><code>cat /etc/wsl.conf</code></pre>
+      </div>
+    </div>
+
+    <div class="cmd-item">
+      <div class="cmd-label">3b. Write the isolation rules to <code>/etc/wsl.conf</code> (keeps your Linux default user)</div>
+      <p class="cmd-why">Turns on <code>systemd</code>, preserves your Linux username as <code>default</code>, and turns <strong>off</strong> <code>[automount]</code> and <code>[interop]</code> so Ubuntu cannot see Windows <code>C:\</code> or run Windows <code>.exe</code> tools.</p>
+      <div class="code-wrap">
+        <div class="code-bar"><span>Ubuntu Terminal</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+        <pre><code>sudo tee /etc/wsl.conf &lt;&lt;EOF
+[user]
+default=$(whoami)
+
+[boot]
+systemd=true
+
+[automount]
+enabled=false
+
+[interop]
+enabled=false
+appendWindowsPath=false
+EOF</code></pre>
+      </div>
+      <div class="see-box"><strong>What you should see:</strong> Ubuntu asks for your Linux password once, prints the lines above with your username under <code>default=</code>, and saves <code>/etc/wsl.conf</code>. <em>(If <code>3a</code> showed other custom settings you want to keep, edit with <code>sudo nano /etc/wsl.conf</code> instead.)</em></div>
+    </div>
+
+    <div class="cmd-item">
+      <div class="cmd-label">3c. Shut down WSL2 so the new config takes effect</div>
+      <p class="cmd-why"><strong>Run this in Windows PowerShell</strong> (never run <code>wsl --shutdown</code> inside Ubuntu itself, because that terminates your own Ubuntu shell).</p>
+      <div class="code-wrap">
+        <div class="code-bar"><span>Windows PowerShell</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+        <pre><code>wsl --shutdown</code></pre>
+      </div>
+    </div>
+
+    <div class="cmd-item">
+      <div class="cmd-label">3d. Verify <code>C:\</code> is no longer mounted inside Ubuntu</div>
+      <p class="cmd-why">Starts Ubuntu cleanly with the new rules and checks whether <code>/mnt/c</code> is detached.</p>
+      <div class="code-wrap">
+        <div class="code-bar"><span>Windows PowerShell</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+        <pre><code>wsl -d Ubuntu -- mountpoint /mnt/c</code></pre>
+      </div>
+      <div class="see-box"><strong>What you should see:</strong> <code>/mnt/c is not a mountpoint</code> (or <code>No such file or directory</code>). That confirms your Windows <code>C:\</code> drive is invisible inside Ubuntu!</div>
+    </div>
+  </article>
+
+  <!-- STEP 4 -->
+  <article class="step-card" id="step-4">
+    <div class="step-head">
+      <div class="step-num">4</div>
+      <div class="step-head-text">
+        <h2>Open WSL2 in Windows 11, create <code>~/workspace</code> &amp; map the WSL2 drive (<code>Z:</code>)</h2>
+        <span class="step-where">Windows 11 + Ubuntu</span>
+      </div>
+      <label class="step-check"><input type="checkbox" data-step="4" /> Done</label>
+    </div>
+
+    <div class="cmd-item">
+      <div class="cmd-label">4a. How to open your isolated Ubuntu WSL2 anytime in Windows 11</div>
+      <p class="cmd-why">Open Ubuntu anytime from <strong>Start Menu &rarr; Ubuntu</strong>, pick <strong>Ubuntu</strong> from the <strong>Windows Terminal</strong> tab dropdown, or run this single command in PowerShell:</p>
+      <div class="code-wrap">
+        <div class="code-bar"><span>Windows PowerShell</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+        <pre><code>wsl -d Ubuntu</code></pre>
+      </div>
+    </div>
+
+    <div class="cmd-item">
+      <div class="cmd-label">4b. Create <code>~/workspace</code>, install starter tools, and print your Linux username</div>
+      <p class="cmd-why">Run these inside the Ubuntu window you just opened. Remember the <code>whoami</code> username for Step 4c.</p>
+      <div class="code-wrap">
+        <div class="code-bar"><span>Ubuntu Terminal</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+        <pre><code>mkdir -p ~/workspace</code></pre>
+      </div>
+      <div class="code-wrap" style="margin-top:8px;">
+        <div class="code-bar"><span>Ubuntu Terminal</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+        <pre><code>sudo apt-get update &amp;&amp; sudo apt-get install -y git curl tmux python3</code></pre>
+      </div>
+      <div class="code-wrap" style="margin-top:8px;">
+        <div class="code-bar"><span>Ubuntu Terminal</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+        <pre><code>whoami</code></pre>
+      </div>
+    </div>
+
+    <div class="callout teal">
+      <div class="callout-title">One-Way Visibility: Windows Explorer Sees Ubuntu (<code>Z:</code>), Ubuntu Cannot See <code>C:\</code></div>
+      <div>Turning off <code>[automount]</code> blocks Ubuntu from reading Windows drives. Windows File Explorer can still open Ubuntu at <code>\\wsl.localhost\Ubuntu</code> for <strong>drag-and-drop file exchange only</strong> (never open <code>Z:\</code> inside a Windows-host AI app, and never double-click untrusted agent-generated scripts or HTML files on Windows).</div>
+    </div>
+
+    <div class="cmd-item">
+      <div class="cmd-label">4c. Open <code>~/workspace</code> in Windows Explorer (recommended) or map Drive <code>Z:</code></div>
+      <p class="cmd-why">Run the first command in PowerShell (replace <code>&lt;YOUR_LINUX_USER&gt;</code> with your <code>whoami</code> result), then right-click <code>workspace</code> &rarr; <strong>Pin to Quick Access</strong> (no drive letter needed). If you specifically want a drive letter (say <code>Z:</code> or <code>W:</code>), map the <strong>share root</strong> without <code>/persistent:yes</code> &mdash; Windows rejects subdirectory paths in <code>net use</code> (System error 67) and <code>/persistent:yes</code> can warn at login before WSL2 starts:</p>
+      <div class="code-wrap">
+        <div class="code-bar"><span>Windows PowerShell &mdash; Open ~/workspace in File Explorer (Pin to Quick Access)</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+        <pre><code>explorer.exe "\\wsl.localhost\Ubuntu\home\&lt;YOUR_LINUX_USER&gt;\workspace"</code></pre>
+      </div>
+      <div class="code-wrap" style="margin-top:8px;">
+        <div class="code-bar"><span>Windows PowerShell &mdash; Optional Drive Z: (share root only; browse Z:\home\&lt;USER&gt;\workspace)</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+        <pre><code>net use Z: "\\wsl.localhost\Ubuntu"</code></pre>
+      </div>
+      <div class="see-box"><strong>What you should see:</strong> File Explorer opens your Linux <code>~/workspace</code> (or shows the Ubuntu root under <code>Z:</code>) ready for safe File Explorer drag-and-drop.</div>
+    </div>
+  </article>
+
+  <!-- STEP 5 -->
+  <article class="step-card" id="step-5">
+    <div class="step-head">
+      <div class="step-num">5</div>
+      <div class="step-head-text">
+        <h2>Connect your Desktop AI App (or CLI) directly inside WSL2</h2>
+        <span class="step-where app">Run via WSL2 Integration</span>
+      </div>
+      <label class="step-check"><input type="checkbox" data-step="5" /> Done</label>
+    </div>
+
+    <div class="app-grid">
+      <div class="app-card">
+        <h4>Antigravity Desktop</h4>
+        <ol>
+          <li>Open <strong>Antigravity Desktop</strong> on Windows 11.</li>
+          <li>Press <code>Ctrl+Shift+P</code> &rarr; <strong>Connect to WSL</strong> (<code>Ubuntu</code>).</li>
+          <li>Open <code>~/workspace</code> directly inside Ubuntu (never open <code>Z:\</code>).</li>
+        </ol>
+      </div>
+      <div class="app-card">
+        <h4>Claude Desktop / Code</h4>
+        <ol>
+          <li>Open <strong>Claude Desktop</strong> &rarr; <strong>Code</strong> tab &rarr; set <strong>Environment: WSL</strong> (<code>Ubuntu</code>), or run <code>claude</code> inside Ubuntu Terminal.</li>
+          <li>Open your Ubuntu <code>~/workspace</code> folder directly (never open <code>Z:\</code> on Windows).</li>
+        </ol>
+      </div>
+      <div class="app-card">
+        <h4>OpenCode (in Ubuntu)</h4>
+        <ol>
+          <li>Open your Ubuntu Terminal inside <code>~/workspace</code> and run <code>opencode</code> (or start the local server with <code>opencode serve</code>).</li>
+          <li>All file reads and commands stay directly inside Ubuntu <code>~/workspace</code>.</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="callout amber" role="note" style="margin-top:0;margin-bottom:14px;">
+      <div class="callout-title">Stage 1 Security Scope</div>
+      <div>Stage 1 keeps your Windows <code>C:\</code> drive invisible and blocks Windows <code>.exe</code> execution. Inside Ubuntu, outbound internet/LAN access and any credentials saved inside WSL2 remain reachable until you add <strong>Rootless Podman (Stage 3)</strong> or <strong>Squid / Air-Gap (Stage 4)</strong> below.</div>
+    </div>
+
+    <div class="cmd-item">
+      <div class="cmd-label">First verification prompt to paste in your connected AI chat</div>
+      <p class="cmd-why">Makes the agent prove it is running inside isolated Ubuntu and cannot see your Windows <code>C:\</code> drive.</p>
+      <div class="code-wrap">
+        <div class="code-bar"><span>Paste into AI Chat</span><button type="button" class="copy-btn" data-copy>Copy</button></div>
+        <pre><code>Run `whoami`, `pwd`, and `mountpoint /mnt/c` in this Linux workspace and confirm Windows C:\ is not mounted before we start coding.</code></pre>
+      </div>
+    </div>
+  </article>
+
+  <section class="upgrade-banner">
+    <h2>How to Make This More Advanced Later</h2>
+    <p>Once this isolated WSL2 workspace works comfortably, you can layer any of these optional upgrades on top of it without redoing your setup:</p>
+    <ul style="margin:0 0 16px;padding-left:20px;color:#ccfbf1;font-size:14.5px;line-height:1.55;">
+      <li><strong>NVIDIA RTX GPU (Stage 2):</strong> Pass your Windows RTX GPU into Linux and containers to run machine-learning, deep-learning, and GPU-accelerated workflows.</li>
+      <li><strong>Rootless Podman Containers &amp; Encrypted Remote-SSH (Stage 3):</strong> Run each project inside its own disposable Linux container so you can reset the OS in 2 seconds without losing files, isolate multiple projects, enable Read-Only OS hardening (Level 2), and connect Desktop AI apps via encrypted Remote-SSH (<code>:2222</code> / <code>:2223</code>) while keeping private keys strictly on Windows.</li>
+      <li><strong>Network Lockdown &mdash; Squid Allowlist Proxy or Air-Gap (Stage 4):</strong> Restrict outbound internet traffic to approved domains only (PyPI, GitHub, AI APIs), hide API keys behind a host LiteLLM proxy, or switch to offline air-gapped mode (<code>--network none</code>).</li>
+      <li><strong>Optional Direct SSH into WSL2:</strong> If a specialized tool ever requires SSH directly to bare WSL2 instead of direct WSL2 integration, you can configure localhost key-only OpenSSH in Ubuntu anytime.</li>
+    </ul>
+    <div class="callout red" role="note" style="margin:0 0 16px;">
+      <div class="callout-title">&#9888; WARNING &mdash; EVEN MAXIMUM PROTECTION IS NOT AN APPROVED SYSTEM FOR CONFIDENTIAL OR SECRET DATA</div>
+      <div>Even at Stage 4 / Level 3 (<code>--read-only</code>, Squid domain allowlists, or <code>--network none</code>), this setup has <strong>not</strong> passed a DPO + CISO <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Data-protection-review.html" target="_blank" rel="noopener">Data Protection Review</a> / protection needs analysis and has <strong>no <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Data-protection-in-teaching-and-research.html" target="_blank" rel="noopener">CDPC / DPA</a></strong>&mdash;it is <strong>not approved, reviewed, or certified in any way</strong> for Confidential (Class II) or Secret (Class III) data (including personal, <strong>pseudonymized</strong>, HR/student, unpublished sensitive research, patient/medical/genetic, or contract-bound data; mixed folders inherit the highest class). Local container controls only reduce workstation risk during experimentation while external LLMs still receive accessed context. Consult the <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection.html" target="_blank" rel="noopener">UniBas Data Protection Portal</a>, <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Data-protection-Glossary-and-FAQ.html" target="_blank" rel="noopener">Glossary &amp; FAQ</a>, <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/E-learning-Tool-and-training.html" target="_blank" rel="noopener">Trainings &amp; Data Classification</a>, and <a href="https://www.unibas.ch/en/University/Administration-Services/General-Secretariat/Data-Protection/Legal-grounds.html" target="_blank" rel="noopener">Legal Grounds</a>, or contact <a href="mailto:datenschutz@unibas.ch">datenschutz@unibas.ch</a> (<code>+41 61 207 31 22</code>).</div>
+    </div>
+    <div class="upgrade-links">
+      <a class="hero-btn primary" href="wizard.html">Open Full Interactive Setup Wizard &rarr;</a>
+      <a class="hero-btn" href="Agent_Sandbox_Guide_Win11.html">Full Reference Handbook (18 Sections + 9 Diagrams)</a>
+      <a class="hero-btn" href="Agent_Sandbox_QuickStart.pptx">Quick-Start Slides (5 Slides, .pptx)</a>
+      <a class="hero-btn" href="Agent_Sandbox_Presentation.pptx">Full Technical Deck (20 Slides, .pptx)</a>
+      <a class="hero-btn" href="Agent_Sandbox_Guide_Win11.docx">Word Handout (.docx)</a>
+    </div>
+  </section>
+
+  <footer>
+    BaslerLab &bull; Windows 11 AI Coding Sandbox &bull; Isolated WSL2 Quick Start (<code>index.html</code>) &bull; Advanced Options in <a href="wizard.html"><code>wizard.html</code></a>
+  </footer>
+
+</main>
+<script>
+(function () {
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand("copy");
+    } finally {
+      document.body.removeChild(ta);
+    }
+  }
+
+  document.querySelectorAll("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var wrap = btn.closest(".code-wrap");
+      var codeEl = wrap ? wrap.querySelector("pre code") || wrap.querySelector("pre") : null;
+      if (!codeEl) return;
+      var text = codeEl.textContent;
+      var finish = function () {
+        var orig = btn.textContent;
+        btn.textContent = "Copied!";
+        btn.classList.add("copied");
+        setTimeout(function () {
+          btn.textContent = orig;
+          btn.classList.remove("copied");
+        }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(finish, function () {
+          fallbackCopy(text);
+          finish();
+        });
+      } else {
+        fallbackCopy(text);
+        finish();
+      }
+    });
+  });
+
+  var checkboxes = document.querySelectorAll("input[data-step]");
+  var pill = document.getElementById("progressPill");
+  var storageKey = "win11_wsl2_simple_steps_v2";
+  var saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(storageKey) || "{}") || {};
+  } catch (e) {
+    saved = {};
+  }
+
+  function updateProgress() {
+    var doneCount = 0;
+    checkboxes.forEach(function (cb) {
+      var stepId = cb.getAttribute("data-step");
+      var card = document.getElementById("step-" + stepId);
+      if (cb.checked) {
+        doneCount += 1;
+        if (card) card.classList.add("done");
+      } else {
+        if (card) card.classList.remove("done");
+      }
+    });
+    if (pill) {
+      pill.textContent = doneCount + " of " + checkboxes.length + " steps checked";
+    }
+  }
+
+  checkboxes.forEach(function (cb) {
+    var stepId = cb.getAttribute("data-step");
+    if (saved[stepId]) cb.checked = true;
+    cb.addEventListener("change", function () {
+      saved[stepId] = cb.checked;
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(saved));
+      } catch (e) {}
+      updateProgress();
+    });
+  });
+  updateProgress();
+})();
+</script>
+</body>
+</html>
